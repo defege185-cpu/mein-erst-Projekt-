@@ -8,3 +8,5 @@ dashboard-windows/*.bat -text
 dashboard-windows/*.ps1 -text
 dashboard-windows/tests/*.ps1 -text
 dashboard-windows/LICENSE.txt -text
+dashboard-windows-app/LICENSE.txt -text
+dashboard-windows-app/installer/*.iss -text

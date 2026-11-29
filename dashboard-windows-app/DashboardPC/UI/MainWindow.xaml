@@ -1,0 +1,552 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Dashboard PC" Width="1240" Height="840" MinWidth="980" MinHeight="660"
+        WindowStartupLocation="CenterScreen" Background="#0E1116" Foreground="#E6E9EF"
+        FontFamily="Segoe UI" FontSize="13" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+  <Window.Resources>
+    <SolidColorBrush x:Key="Muted" Color="#97A1B3"/>
+    <Style x:Key="Card" TargetType="Border">
+      <Setter Property="Background" Value="#161A22"/>
+      <Setter Property="BorderBrush" Value="#242B39"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="12"/>
+      <Setter Property="Padding" Value="18"/>
+      <Setter Property="Margin" Value="8"/>
+    </Style>
+    <Style x:Key="H2" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="15"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Margin" Value="0,0,0,10"/>
+    </Style>
+    <Style x:Key="Label" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Foreground" Value="#97A1B3"/>
+    </Style>
+    <Style x:Key="Para" TargetType="TextBlock">
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="Foreground" Value="#C3CAD6"/>
+      <Setter Property="Margin" Value="0,0,0,8"/>
+      <Setter Property="LineHeight" Value="20"/>
+    </Style>
+    <Style x:Key="GaugeVal" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="22"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="GaugeLbl" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Foreground" Value="#97A1B3"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+      <Setter Property="TextAlignment" Value="Center"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="Margin" Value="0,8,0,0"/>
+    </Style>
+    <Style x:Key="Track" TargetType="Ellipse">
+      <Setter Property="Stroke" Value="#232A38"/>
+    </Style>
+    <Style TargetType="Button">
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="Background" Value="#252C3B"/>
+      <Setter Property="Padding" Value="14,8"/>
+      <Setter Property="Margin" Value="0,0,8,8"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.85"/></Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.7"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value="0.4"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="Accent" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Background" Value="#2F6FED"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Padding" Value="20,10"/>
+    </Style>
+    <Style x:Key="Danger" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Background" Value="#C2410C"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Padding" Value="20,10"/>
+    </Style>
+    <Style x:Key="Small" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Padding" Value="10,5"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Margin" Value="0,6,6,0"/>
+    </Style>
+    <ControlTemplate x:Key="ThumbTpl" TargetType="Thumb">
+      <Border x:Name="T" Background="#3A4356" CornerRadius="4" Margin="2"/>
+      <ControlTemplate.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="T" Property="Background" Value="#566078"/></Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate>
+    <Style TargetType="ScrollBar">
+      <Setter Property="Width" Value="10"/>
+      <Setter Property="MinWidth" Value="10"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ScrollBar">
+            <Track x:Name="PART_Track" IsDirectionReversed="True">
+              <Track.Thumb><Thumb Template="{StaticResource ThumbTpl}"/></Track.Thumb>
+            </Track>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+      <Style.Triggers>
+        <Trigger Property="Orientation" Value="Horizontal">
+          <Setter Property="Width" Value="Auto"/>
+          <Setter Property="MinWidth" Value="0"/>
+          <Setter Property="Height" Value="10"/>
+          <Setter Property="MinHeight" Value="10"/>
+          <Setter Property="Template">
+            <Setter.Value>
+              <ControlTemplate TargetType="ScrollBar">
+                <Track x:Name="PART_Track">
+                  <Track.Thumb><Thumb Template="{StaticResource ThumbTpl}"/></Track.Thumb>
+                </Track>
+              </ControlTemplate>
+            </Setter.Value>
+          </Setter>
+        </Trigger>
+      </Style.Triggers>
+    </Style>
+    <Style TargetType="CheckBox">
+      <Setter Property="Foreground" Value="#E6E9EF"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style TargetType="ProgressBar">
+      <Setter Property="Height" Value="6"/>
+      <Setter Property="Background" Value="#262D3B"/>
+      <Setter Property="Foreground" Value="#2F6FED"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Maximum" Value="100"/>
+    </Style>
+    <Style TargetType="TabItem">
+      <Setter Property="Foreground" Value="#AEB6C6"/>
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="TabItem">
+            <Border x:Name="Bd" Padding="16,9" Margin="0,0,6,0" CornerRadius="8" Background="Transparent">
+              <ContentPresenter ContentSource="Header" HorizontalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#1B2130"/></Trigger>
+              <Trigger Property="IsSelected" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="#22345A"/>
+                <Setter Property="Foreground" Value="White"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </Window.Resources>
+
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+
+    <!-- En-tête -->
+    <Border Grid.Row="0" Padding="24,16,24,6">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+          <Border x:Name="HeadBadge" VerticalAlignment="Center" Background="#1B2130" CornerRadius="10" Padding="12,5" Margin="0,0,10,0">
+            <TextBlock x:Name="TxtHeadScore" Foreground="#97A1B3" FontSize="12" Text="Santé : analyse en attente"/>
+          </Border>
+          <Border VerticalAlignment="Center" Background="#14301F" CornerRadius="10" Padding="12,5">
+            <TextBlock x:Name="TxtVersion" Foreground="#5BD48A" FontSize="12"/>
+          </Border>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal">
+          <Grid Width="34" Height="34" Margin="0,0,12,0" VerticalAlignment="Center">
+            <Ellipse Fill="#2F6FED"/>
+            <Path Data="M7,22 L12,15 L16,19 L22,10 L27,14" Stroke="White" StrokeThickness="2.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+          </Grid>
+          <StackPanel>
+            <TextBlock Text="Dashboard PC" FontSize="22" FontWeight="Bold"/>
+            <TextBlock x:Name="TxtSubtitle" Style="{StaticResource Label}" Text="Surveillance, diagnostic et réparation de Windows · application native"/>
+          </StackPanel>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <TabControl x:Name="Tabs" Grid.Row="1" Background="Transparent" BorderThickness="0" Padding="0" Margin="16,6,16,0">
+
+      <!-- ===================== TABLEAU DE BORD ===================== -->
+      <TabItem Header="Tableau de bord">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <Grid Margin="0,6,0,8">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- Score de santé -->
+            <Border Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2" Style="{StaticResource Card}">
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <Grid Width="168" Height="168" VerticalAlignment="Center">
+                  <Ellipse Style="{StaticResource Track}" StrokeThickness="16"/>
+                  <Path x:Name="ArcScore" StrokeThickness="16" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Stroke="#3A4356"/>
+                  <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                    <TextBlock x:Name="TxtScore" Text="--" FontSize="46" FontWeight="Bold" HorizontalAlignment="Center"/>
+                    <TextBlock Text="sur 100" Style="{StaticResource Label}" HorizontalAlignment="Center"/>
+                  </StackPanel>
+                </Grid>
+                <StackPanel Grid.Column="1" Margin="22,0,0,0" VerticalAlignment="Center">
+                  <TextBlock Text="Santé du PC" Style="{StaticResource Label}"/>
+                  <TextBlock x:Name="TxtScoreLabel" Text="Analyse en attente" FontSize="20" FontWeight="SemiBold" Margin="0,2,0,6"/>
+                  <TextBlock x:Name="TxtScoreDetail" Style="{StaticResource Para}" Text="L'analyse vérifie Windows, les disques, la sécurité, le réseau et le matériel sans rien modifier."/>
+                  <WrapPanel Margin="0,0,0,10">
+                    <Border Background="#3A1618" CornerRadius="8" Padding="10,4" Margin="0,0,6,6"><TextBlock x:Name="TxtNCrit" Foreground="#F87171" Text="0 critique"/></Border>
+                    <Border Background="#33290F" CornerRadius="8" Padding="10,4" Margin="0,0,6,6"><TextBlock x:Name="TxtNWarn" Foreground="#FBBF24" Text="0 à surveiller"/></Border>
+                    <Border Background="#172440" CornerRadius="8" Padding="10,4" Margin="0,0,6,6"><TextBlock x:Name="TxtNInfo" Foreground="#7FB0FF" Text="0 conseil"/></Border>
+                    <Border Background="#14301F" CornerRadius="8" Padding="10,4" Margin="0,0,6,6"><TextBlock x:Name="TxtNOk" Foreground="#5BD48A" Text="0 OK"/></Border>
+                  </WrapPanel>
+                  <WrapPanel>
+                    <Button x:Name="BtnDashScan" Style="{StaticResource Accent}" Content="Analyser maintenant"/>
+                    <Button x:Name="BtnDashFix" Style="{StaticResource Danger}" Content="Réparer les problèmes..." IsEnabled="False"/>
+                  </WrapPanel>
+                  <TextBlock x:Name="TxtLastScan" Style="{StaticResource Label}" Text="Aucune analyse pour le moment."/>
+                </StackPanel>
+              </Grid>
+            </Border>
+
+            <!-- Jauges -->
+            <Border Grid.Row="0" Grid.Column="2" Grid.ColumnSpan="2" Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Text="Utilisation en direct" Style="{StaticResource H2}"/>
+                <UniformGrid Columns="4">
+                  <StackPanel>
+                    <Grid Width="96" Height="96">
+                      <Ellipse Style="{StaticResource Track}" StrokeThickness="10"/>
+                      <Path x:Name="ArcCpu" StrokeThickness="10" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Stroke="#3B82F6"/>
+                      <TextBlock x:Name="TxtCpu" Style="{StaticResource GaugeVal}" Text="--"/>
+                    </Grid>
+                    <TextBlock x:Name="LblCpu" Style="{StaticResource GaugeLbl}" Text="Processeur"/>
+                  </StackPanel>
+                  <StackPanel>
+                    <Grid Width="96" Height="96">
+                      <Ellipse Style="{StaticResource Track}" StrokeThickness="10"/>
+                      <Path x:Name="ArcRam" StrokeThickness="10" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Stroke="#A78BFA"/>
+                      <TextBlock x:Name="TxtRam" Style="{StaticResource GaugeVal}" Text="--"/>
+                    </Grid>
+                    <TextBlock x:Name="LblRam" Style="{StaticResource GaugeLbl}" Text="Mémoire"/>
+                  </StackPanel>
+                  <StackPanel>
+                    <Grid Width="96" Height="96">
+                      <Ellipse Style="{StaticResource Track}" StrokeThickness="10"/>
+                      <Path x:Name="ArcGpu" StrokeThickness="10" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Stroke="#34D399"/>
+                      <TextBlock x:Name="TxtGpu" Style="{StaticResource GaugeVal}" Text="--"/>
+                    </Grid>
+                    <TextBlock x:Name="LblGpu" Style="{StaticResource GaugeLbl}" Text="Carte graphique"/>
+                  </StackPanel>
+                  <StackPanel>
+                    <Grid Width="96" Height="96">
+                      <Ellipse Style="{StaticResource Track}" StrokeThickness="10"/>
+                      <Path x:Name="ArcDisk" StrokeThickness="10" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Stroke="#F59E0B"/>
+                      <TextBlock x:Name="TxtDisk" Style="{StaticResource GaugeVal}" Text="--"/>
+                    </Grid>
+                    <TextBlock x:Name="LblDisk" Style="{StaticResource GaugeLbl}" Text="Disque Windows"/>
+                  </StackPanel>
+                </UniformGrid>
+                <TextBlock x:Name="TxtTemps" Style="{StaticResource Label}" Margin="0,14,0,0" TextWrapping="Wrap" Text=""/>
+              </StackPanel>
+            </Border>
+
+            <!-- Graphique d'activité -->
+            <Border Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" Style="{StaticResource Card}">
+              <StackPanel>
+                <DockPanel Margin="0,0,0,10">
+                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Rectangle Width="14" Height="3" Fill="#3B82F6" Margin="0,0,6,0"/><TextBlock Text="Processeur" Style="{StaticResource Label}" Margin="0,0,14,0"/>
+                    <Rectangle Width="14" Height="3" Fill="#A78BFA" Margin="0,0,6,0"/><TextBlock Text="Mémoire" Style="{StaticResource Label}" Margin="0,0,14,0"/>
+                    <Rectangle Width="14" Height="3" Fill="#34D399" Margin="0,0,6,0"/><TextBlock Text="Carte graphique" Style="{StaticResource Label}"/>
+                  </StackPanel>
+                  <TextBlock Text="Activité des 2 dernières minutes" Style="{StaticResource H2}" Margin="0"/>
+                </DockPanel>
+                <Grid Height="190">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="36"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                  <Grid Grid.Column="0">
+                    <TextBlock Text="100 %" Style="{StaticResource Label}" FontSize="10" VerticalAlignment="Top" Margin="0,-6,0,0"/>
+                    <TextBlock Text="50 %" Style="{StaticResource Label}" FontSize="10" VerticalAlignment="Center"/>
+                    <TextBlock Text="0 %" Style="{StaticResource Label}" FontSize="10" VerticalAlignment="Bottom" Margin="0,0,0,-6"/>
+                  </Grid>
+                  <Grid Grid.Column="1">
+                    <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                    <Border Grid.Row="0" BorderBrush="#232A38" BorderThickness="0,1,0,0"/>
+                    <Border Grid.Row="1" BorderBrush="#232A38" BorderThickness="0,1,0,0"/>
+                    <Border Grid.Row="2" BorderBrush="#232A38" BorderThickness="0,1,0,0"/>
+                    <Border Grid.Row="3" BorderBrush="#232A38" BorderThickness="0,1,0,1"/>
+                    <Canvas x:Name="CvLive" Grid.RowSpan="4" ClipToBounds="True">
+                      <Polygon x:Name="PgCpu" Fill="#263B82F6"/>
+                      <Polyline x:Name="PlRam" Stroke="#A78BFA" StrokeThickness="2" StrokeLineJoin="Round"/>
+                      <Polyline x:Name="PlGpu" Stroke="#34D399" StrokeThickness="2" StrokeLineJoin="Round"/>
+                      <Polyline x:Name="PlCpu" Stroke="#3B82F6" StrokeThickness="2.4" StrokeLineJoin="Round"/>
+                    </Canvas>
+                  </Grid>
+                </Grid>
+              </StackPanel>
+            </Border>
+
+            <!-- Réseau -->
+            <Border Grid.Row="1" Grid.Column="3" Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Text="Réseau" Style="{StaticResource H2}"/>
+                <UniformGrid Columns="2" Margin="0,0,0,8">
+                  <StackPanel>
+                    <TextBlock Text="↓ Réception" Style="{StaticResource Label}" Foreground="#38BDF8"/>
+                    <TextBlock x:Name="TxtNetDown" Text="--" FontSize="18" FontWeight="SemiBold"/>
+                  </StackPanel>
+                  <StackPanel>
+                    <TextBlock Text="↑ Envoi" Style="{StaticResource Label}" Foreground="#F472B6"/>
+                    <TextBlock x:Name="TxtNetUp" Text="--" FontSize="18" FontWeight="SemiBold"/>
+                  </StackPanel>
+                </UniformGrid>
+                <Border Height="118" BorderBrush="#232A38" BorderThickness="0,0,0,1">
+                  <Canvas x:Name="CvNet" ClipToBounds="True">
+                    <Polygon x:Name="PgDown" Fill="#2638BDF8"/>
+                    <Polyline x:Name="PlDown" Stroke="#38BDF8" StrokeThickness="2" StrokeLineJoin="Round"/>
+                    <Polyline x:Name="PlUp" Stroke="#F472B6" StrokeThickness="2" StrokeLineJoin="Round"/>
+                  </Canvas>
+                </Border>
+                <TextBlock x:Name="TxtNetScale" Style="{StaticResource Label}" FontSize="10" Margin="0,4,0,0"/>
+              </StackPanel>
+            </Border>
+
+            <!-- Disques -->
+            <Border Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2" Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Text="Disques" Style="{StaticResource H2}"/>
+                <StackPanel x:Name="DiskPanel"/>
+              </StackPanel>
+            </Border>
+
+            <!-- Problèmes par catégorie -->
+            <Border Grid.Row="2" Grid.Column="2" Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Text="Résultats par catégorie" Style="{StaticResource H2}"/>
+                <StackPanel x:Name="CatPanel">
+                  <TextBlock Style="{StaticResource Label}" Text="Lancez une analyse pour voir les résultats."/>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
+            <!-- Mises à jour -->
+            <Border Grid.Row="2" Grid.Column="3" Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Text="Mises à jour" Style="{StaticResource H2}"/>
+                <DockPanel Margin="0,0,0,8">
+                  <TextBlock x:Name="TxtUpdSoftN" DockPanel.Dock="Right" Text="?" FontSize="20" FontWeight="SemiBold"/>
+                  <TextBlock Text="Logiciels (winget)" Foreground="#C3CAD6" VerticalAlignment="Center"/>
+                </DockPanel>
+                <DockPanel Margin="0,0,0,8">
+                  <TextBlock x:Name="TxtUpdWinN" DockPanel.Dock="Right" Text="?" FontSize="20" FontWeight="SemiBold"/>
+                  <TextBlock Text="Windows Update" Foreground="#C3CAD6" VerticalAlignment="Center"/>
+                </DockPanel>
+                <TextBlock x:Name="TxtUpdState" Style="{StaticResource Label}" TextWrapping="Wrap" Margin="0,0,0,8" Text="Pas encore recherché."/>
+                <Button x:Name="BtnDashUpdates" Content="Voir et installer" HorizontalAlignment="Left"/>
+              </StackPanel>
+            </Border>
+
+            <!-- Historique -->
+            <Border Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="2" Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Text="Évolution du score de santé" Style="{StaticResource H2}"/>
+                <Border Height="130" BorderBrush="#232A38" BorderThickness="0,0,0,1">
+                  <Grid x:Name="HistPanel"/>
+                </Border>
+                <DockPanel Margin="0,4,0,0">
+                  <TextBlock x:Name="TxtHistLast" DockPanel.Dock="Right" Style="{StaticResource Label}" FontSize="10"/>
+                  <TextBlock x:Name="TxtHistFirst" Style="{StaticResource Label}" FontSize="10" Text="Aucune analyse enregistrée."/>
+                </DockPanel>
+              </StackPanel>
+            </Border>
+
+            <!-- Système -->
+            <Border Grid.Row="3" Grid.Column="2" Grid.ColumnSpan="2" Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Text="Ce PC" Style="{StaticResource H2}"/>
+                <Grid x:Name="InfoGrid">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                </Grid>
+              </StackPanel>
+            </Border>
+          </Grid>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- ===================== DIAGNOSTIC ===================== -->
+      <TabItem Header="Diagnostic et réparation">
+        <Grid>
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+          <Border Grid.Row="0" Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Style="{StaticResource Para}" Text="L'analyse vérifie une vingtaine de points de Windows sans rien modifier. Pour chaque problème, cochez la réparation proposée : une fenêtre récapitule les actions exactes et attend votre accord. La réparation recommandée est déjà indiquée."/>
+              <WrapPanel>
+                <Button x:Name="BtnScan" Style="{StaticResource Accent}" Content="Lancer l'analyse"/>
+                <Button x:Name="BtnFixSel" Style="{StaticResource Danger}" Content="Réparer la sélection (0)"/>
+                <Button x:Name="BtnRecommend" Content="Cocher les réparations recommandées"/>
+                <Button x:Name="BtnNone" Content="Tout décocher"/>
+              </WrapPanel>
+              <WrapPanel Margin="0,4,0,0">
+                <CheckBox x:Name="ChkRestore" Content="Créer un point de restauration avant de réparer" Margin="0,0,22,6"/>
+                <CheckBox x:Name="ChkAutoScan" Content="Analyse automatique au démarrage puis toutes les heures" Margin="0,0,22,6"/>
+                <CheckBox x:Name="ChkAutoPrompt" Content="Proposer la réparation dès qu'un problème est trouvé" Margin="0,0,22,6"/>
+              </WrapPanel>
+              <ProgressBar x:Name="PbScan" Margin="0,8,0,0" Value="0"/>
+              <TextBlock x:Name="TxtScanStatus" Style="{StaticResource Label}" Margin="0,6,0,0" Text="Prêt."/>
+            </StackPanel>
+          </Border>
+          <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="8,0,8,8">
+              <StackPanel x:Name="DiagPanel"/>
+              <TextBlock Text="Boîte à outils de réparation" Style="{StaticResource H2}" Margin="4,16,0,4"/>
+              <TextBlock Style="{StaticResource Label}" Margin="4,0,0,8" TextWrapping="Wrap" Text="Outils officiels de Windows disponibles à tout moment, même si l'analyse ne trouve rien. Chacun demande confirmation."/>
+              <WrapPanel x:Name="ToolsPanel"/>
+            </StackPanel>
+          </ScrollViewer>
+        </Grid>
+      </TabItem>
+
+      <!-- ===================== MISES À JOUR ===================== -->
+      <TabItem Header="Mises à jour">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="0,0,0,8">
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Text="Logiciels (winget, l'outil officiel de Microsoft)" Style="{StaticResource H2}"/>
+                <TextBlock Style="{StaticResource Para}" Text="Navigateurs, lecteurs, lanceurs de jeux, outils... Les fichiers viennent des sources officielles des éditeurs. Fermez un logiciel avant de le mettre à jour."/>
+                <WrapPanel>
+                  <Button x:Name="BtnWgScan" Style="{StaticResource Accent}" Content="Rechercher"/>
+                  <Button x:Name="BtnWgUpdate" Style="{StaticResource Danger}" Content="Mettre à jour la sélection (0)"/>
+                  <Button x:Name="BtnWgAll" Content="Tout cocher"/>
+                  <Button x:Name="BtnWgNone" Content="Tout décocher"/>
+                </WrapPanel>
+                <TextBlock x:Name="TxtWgMsg" Style="{StaticResource Label}" TextWrapping="Wrap" Margin="0,4,0,8"/>
+                <StackPanel x:Name="WgPanel"/>
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Text="Windows Update (Windows, sécurité, pilotes)" Style="{StaticResource H2}"/>
+                <TextBlock Style="{StaticResource Para}" Text="Mêmes mises à jour que dans Paramètres > Windows Update, y compris les pilotes publiés par les fabricants. Les mises à jour « facultatives » ne sont utiles qu'en cas de problème."/>
+                <WrapPanel>
+                  <Button x:Name="BtnWuScan" Style="{StaticResource Accent}" Content="Rechercher"/>
+                  <Button x:Name="BtnWuInstall" Style="{StaticResource Danger}" Content="Installer la sélection (0)"/>
+                  <Button x:Name="BtnWuAll" Content="Cocher les importantes"/>
+                  <Button x:Name="BtnWuNone" Content="Tout décocher"/>
+                  <Button x:Name="BtnWuSettings" Content="Ouvrir Windows Update"/>
+                </WrapPanel>
+                <TextBlock x:Name="TxtWuMsg" Style="{StaticResource Label}" TextWrapping="Wrap" Margin="0,4,0,8"/>
+                <StackPanel x:Name="WuPanel"/>
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Text="Applications du Microsoft Store et antivirus" Style="{StaticResource H2}"/>
+                <WrapPanel>
+                  <Button x:Name="BtnStoreUpd" Content="Ouvrir les mises à jour du Microsoft Store"/>
+                  <Button x:Name="BtnDefSig" Content="Mettre à jour les définitions de Microsoft Defender"/>
+                </WrapPanel>
+                <CheckBox x:Name="ChkAutoUpd" Content="Rechercher les mises à jour automatiquement au démarrage (rien n'est installé sans votre accord)" Margin="0,6,0,0"/>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- ===================== JOURNAL ===================== -->
+      <TabItem Header="Journal">
+        <Grid>
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+          <WrapPanel Margin="8,8,8,0">
+            <Button x:Name="BtnReport" Style="{StaticResource Accent}" Content="Créer un rapport (page web)"/>
+            <Button x:Name="BtnOpenData" Content="Ouvrir le dossier des journaux"/>
+            <Button x:Name="BtnCbs" Content="Ouvrir le journal de réparation Windows (CBS)"/>
+          </WrapPanel>
+          <TextBox x:Name="TxtLog" Grid.Row="1" Margin="8" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                   Background="#0A0C10" Foreground="#8FA0B8" BorderBrush="#242B39" FontFamily="Consolas" FontSize="11.5" Padding="8"/>
+        </Grid>
+      </TabItem>
+
+      <!-- ===================== À PROPOS ===================== -->
+      <TabItem Header="À propos">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel>
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Text="Ce que fait le Dashboard PC" Style="{StaticResource H2}"/>
+                <TextBlock Style="{StaticResource Para}" Text="Il surveille le processeur, la mémoire, la carte graphique, les disques et le réseau en direct, analyse une vingtaine de points de Windows (intégrité des fichiers, espace disque, santé des disques, services, pare-feu, antivirus, réseau, heure, pilotes, écrans bleus, mises à jour...) et calcule un score de santé."/>
+                <TextBlock Style="{StaticResource Para}" Text="Pour chaque problème, il propose une réparation avec les outils officiels de Windows : DISM, SFC, chkdsk, netsh, ipconfig, w32tm, pnputil, Microsoft Defender, Windows Update et winget."/>
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Text="Rien sans votre accord" Style="{StaticResource H2}"/>
+                <TextBlock Style="{StaticResource Para}" Text="- L'analyse est en lecture seule : elle ne modifie rien, même lorsqu'elle est automatique."/>
+                <TextBlock Style="{StaticResource Para}" Text="- Chaque réparation affiche d'abord la liste exacte des actions et attend votre « Oui » (« Non » est le choix par défaut)."/>
+                <TextBlock Style="{StaticResource Para}" Text="- Un point de restauration Windows est créé avant les réparations (option cochée par défaut)."/>
+                <TextBlock Style="{StaticResource Para}" Text="- Tout est noté dans le journal (onglet Journal et fichier journal.log)."/>
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Text="Ce qu'il ne fera jamais" Style="{StaticResource H2}"/>
+                <TextBlock Style="{StaticResource Para}" Text="- Aucun « nettoyeur de registre », aucune désactivation de Windows Update, de Defender ou du pare-feu, aucune astuce sans effet prouvé."/>
+                <TextBlock Style="{StaticResource Para}" Text="- Aucun pilote, BIOS ou firmware modifié directement : les pilotes viennent uniquement de Windows Update."/>
+                <TextBlock Style="{StaticResource Para}" Text="- Aucun contournement d'activation ou de licence. Aucune donnée personnelle envoyée sur Internet, aucune publicité, aucun compte."/>
+                <TextBlock Style="{StaticResource Para}" Text="Seules connexions : le test Internet officiel de Microsoft (msftconnecttest.com), Windows Update, winget et Microsoft Defender."/>
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Text="Mentions légales" Style="{StaticResource H2}"/>
+                <TextBlock Style="{StaticResource Para}" Text="Application indépendante, gratuite et open source (licence MIT), fournie sans garantie. Elle n'est ni affiliée, ni approuvée par Microsoft. Windows, Microsoft Defender et Microsoft Store sont des marques de Microsoft Corporation."/>
+                <TextBlock x:Name="TxtDataPath" Style="{StaticResource Para}"/>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+    </TabControl>
+
+    <!-- Barre d'état -->
+    <Border Grid.Row="2" Padding="24,8,24,12" Background="#0B0E13" BorderBrush="#1B2130" BorderThickness="0,1,0,0">
+      <DockPanel>
+        <TextBlock x:Name="TxtClock" DockPanel.Dock="Right" Style="{StaticResource Label}" VerticalAlignment="Center"/>
+        <ProgressBar x:Name="PbTask" DockPanel.Dock="Right" Width="160" Margin="0,0,16,0" VerticalAlignment="Center" Visibility="Collapsed"/>
+        <TextBlock x:Name="TxtTask" Style="{StaticResource Label}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="Prêt."/>
+      </DockPanel>
+    </Border>
+
+    <!-- Écran d'attente (réparations et installations) -->
+    <Grid x:Name="Overlay" Grid.RowSpan="3" Background="#E00E1116" Visibility="Collapsed">
+      <Border Style="{StaticResource Card}" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="32,26" Width="520">
+        <StackPanel>
+          <TextBlock x:Name="TxtBusyTitle" FontSize="16" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap"/>
+          <ProgressBar x:Name="PbBusy" IsIndeterminate="True" Margin="0,16,0,0"/>
+          <TextBlock x:Name="TxtBusy" Margin="0,14,0,0" TextAlignment="Center" TextWrapping="Wrap" Foreground="#C3CAD6"/>
+          <TextBlock x:Name="TxtBusy2" Margin="0,8,0,0" TextAlignment="Center" TextWrapping="Wrap" Foreground="#6B7590" FontFamily="Consolas" FontSize="11"/>
+          <TextBlock x:Name="TxtBusyTime" Margin="0,10,0,0" TextAlignment="Center" Foreground="#97A1B3" FontSize="12"/>
+        </StackPanel>
+      </Border>
+    </Grid>
+  </Grid>
+</Window>

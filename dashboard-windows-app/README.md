@@ -1,0 +1,55 @@
+# Dashboard PC — application Windows (sans PowerShell)
+
+<img src="docs/icone.png" width="64" align="right" alt="">
+
+Vraie application Windows : un programme **`DashboardPC.exe`** avec son icône, son **installateur**
+(menu Démarrer, Bureau, désinstallation dans Paramètres > Applications) et une version **portable** en un seul fichier.
+Elle n'utilise **pas PowerShell** : elle est écrite en C# (.NET 8, WPF) et appelle directement les API et outils officiels de Windows.
+
+Mêmes fonctions que la [version PowerShell](../dashboard-windows/README.md) :
+
+- **Tableau de bord graphique en direct** : score de santé sur 100, jauges processeur / mémoire / carte graphique / disque,
+  courbes d'activité et du réseau, disques, résultats par catégorie, évolution du score, fiche du PC, températures.
+- **Analyse automatique** (au démarrage puis toutes les heures, en lecture seule) de 22 points de Windows et
+  **réparations avec confirmation** : la fenêtre affiche les actions exactes et attend « Oui » (« Non » par défaut),
+  point de restauration créé avant, boîte à outils de 12 réparations.
+- **Mises à jour** des logiciels (winget) et de Windows (Windows Update, pilotes compris), toujours confirmées.
+- **Journal** et **rapport** en page web.
+
+## Installer
+Sur la page des publications du dépôt, publication « Dashboard PC … (application Windows) » :
+- **`DashboardPC-Setup-<version>.exe`** : installateur (recommandé) ;
+- **`DashboardPC-<version>-portable.exe`** : sans installation, à lancer directement.
+
+Windows demande l'autorisation administrateur à chaque lancement (nécessaire pour analyser et réparer).
+Si Windows affiche « Windows a protégé votre ordinateur » : **Informations complémentaires → Exécuter quand même**
+(le programme n'est pas signé numériquement). Aucun prérequis : .NET est inclus. Windows 10 (1809+) et 11, 64 bits.
+
+## Sans PowerShell : ce qui est utilisé à la place
+| Besoin | Moyen utilisé |
+|---|---|
+| Intégrité de Windows | API officielle DISM (`dismapi.dll`), puis `dism.exe` / `sfc.exe` pour réparer |
+| Matériel, disques, antivirus, pilotes, points de restauration | WMI (`System.Management`) : `MSFT_PhysicalDisk`, `MSFT_Volume`, `MSFT_MpComputerStatus`, `Win32_PnPEntity`, `SystemRestore`… |
+| Services | `ServiceController` et `sc.exe` |
+| Journaux d'événements (écrans bleus, plantages) | `EventLogReader` |
+| Pare-feu | registre en lecture, `netsh advfirewall` pour réactiver |
+| Defender | `MpCmdRun.exe` (définitions, analyse rapide), WMI `MSFT_MpPreference` |
+| Corbeille, mémoire, processeur | API Windows (`shell32`, `kernel32`) |
+| Windows Update | API COM officielle `Microsoft.Update.Session` |
+| Logiciels | `winget.exe` |
+| Réseau, heure | .NET (`NetworkInformation`, `HttpClient`), `ipconfig`, `netsh`, `w32tm` |
+
+## Compiler soi-même
+```
+dotnet publish DashboardPC/DashboardPC.csproj -c Release -o publish
+```
+(.NET 8 SDK sous Windows.) Le résultat est `publish\DashboardPC.exe`, autonome. L'installateur se compile avec
+Inno Setup 6 : `iscc installer\DashboardPC.iss` après avoir copié l'exe dans `dist\`.
+
+## Tests
+À chaque modification, GitHub Actions compile l'application sur Windows, lance `DashboardPC.exe --selftest`
+(catalogue, score, lecture de winget, **analyse complète**, réparation sans risque « vider le cache DNS », mesures en direct),
+puis `DashboardPC.exe --capture` (vraie fenêtre, une capture d'écran par onglet après l'analyse), et crée l'installateur.
+Les fichiers produits sont téléchargeables dans l'onglet Actions du dépôt.
+
+Licence MIT, fournie sans garantie. Application indépendante, non affiliée à Microsoft.

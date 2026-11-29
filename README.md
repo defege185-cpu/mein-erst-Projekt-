@@ -55,7 +55,9 @@ Téléchargement : https://github.com/defege185-cpu/mein-erst-Projekt-/releases/
 
 # Dashboard PC (Windows 11 / 10)
 
-Application séparée dans le dossier [`dashboard-windows`](dashboard-windows/README.md) : tableau de bord graphique en direct
+Tableau de bord graphique en direct
 (score de santé, jauges, courbes d'activité et du réseau, disques, historique), **analyse automatique** d'une vingtaine de
 points de Windows et **réparations avec confirmation** (DISM, SFC, chkdsk, réseau, horloge, pilotes, Defender...),
-mises à jour des logiciels (winget) et de Windows (Windows Update). Double-clic sur `Lancer-Dashboard.bat`.
+mises à jour des logiciels (winget) et de Windows (Windows Update). Deux versions :
+- **Application Windows** (sans PowerShell, installateur + version portable) : dossier [`dashboard-windows-app`](dashboard-windows-app/README.md) ;
+- **Version PowerShell** (rien à compiler, double-clic sur `Lancer-Dashboard.bat`) : dossier [`dashboard-windows`](dashboard-windows/README.md).
