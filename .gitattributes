@@ -4,3 +4,7 @@ optimiseur-windows/*.ps1 -text
 optimiseur-windows/tests/*.ps1 -text
 optimiseur-windows/langues/*.json -text
 optimiseur-windows/LICENSE.txt -text
+dashboard-windows/*.bat -text
+dashboard-windows/*.ps1 -text
+dashboard-windows/tests/*.ps1 -text
+dashboard-windows/LICENSE.txt -text

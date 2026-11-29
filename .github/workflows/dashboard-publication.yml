@@ -1,0 +1,56 @@
+name: Dashboard Windows - publication
+
+# Crée une publication GitHub (Release) avec un ZIP de l'application chaque fois qu'une
+# nouvelle version ($AppVersion dans DashboardPC.ps1) arrive sur main.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'dashboard-windows/**'
+      - '.github/dashboard-notes.md'
+      - '.github/workflows/dashboard-publication.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publication:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version
+        id: v
+        run: |
+          v=$(grep -oP "^\\\$AppVersion\s*=\s*'\K[0-9][0-9.]*" dashboard-windows/DashboardPC.ps1)
+          test -n "$v"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "Version : $v"
+      - name: Publication déjà existante ?
+        id: deja
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "dashboard-v${{ steps.v.outputs.version }}" > /dev/null 2>&1; then
+            echo "existe=1" >> "$GITHUB_OUTPUT"
+            echo "La version ${{ steps.v.outputs.version }} est déjà publiée : rien à faire."
+          fi
+      - name: ZIP de l'application
+        if: steps.deja.outputs.existe != '1'
+        run: |
+          mkdir -p dist
+          cd dashboard-windows
+          zip -r -X "../dist/DashboardPC-${{ steps.v.outputs.version }}.zip" \
+            Lancer-Dashboard.bat DashboardPC.ps1 README.md LICENSE.txt
+          unzip -l "../dist/DashboardPC-${{ steps.v.outputs.version }}.zip"
+      - name: Créer la publication
+        if: steps.deja.outputs.existe != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sed "s/__VERSION__/${{ steps.v.outputs.version }}/g" .github/dashboard-notes.md > notes.md
+          # --latest=false : la page « latest » reste celle de l'Optimiseur PC
+          gh release create "dashboard-v${{ steps.v.outputs.version }}" \
+            "dist/DashboardPC-${{ steps.v.outputs.version }}.zip" \
+            --title "Dashboard PC ${{ steps.v.outputs.version }}" \
+            --notes-file notes.md --target "${{ github.sha }}" --latest=false

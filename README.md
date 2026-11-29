@@ -50,3 +50,12 @@ Aucune application ne détecte 100 % des caméras ou micros. Des fausses alertes
 Application séparée dans le dossier [`optimiseur-windows`](optimiseur-windows/README.md) : optimise Windows pour
 les jeux et le télétravail sans surchauffe, retire les applications inutiles, chaque changement coché, confirmé et annulable.
 Téléchargement : https://github.com/defege185-cpu/mein-erst-Projekt-/releases/latest — puis double-clic sur `Lancer-Optimiseur.bat`. Langues : français, anglais, allemand.
+
+---
+
+# Dashboard PC (Windows 11 / 10)
+
+Application séparée dans le dossier [`dashboard-windows`](dashboard-windows/README.md) : tableau de bord graphique en direct
+(score de santé, jauges, courbes d'activité et du réseau, disques, historique), **analyse automatique** d'une vingtaine de
+points de Windows et **réparations avec confirmation** (DISM, SFC, chkdsk, réseau, horloge, pilotes, Defender...),
+mises à jour des logiciels (winget) et de Windows (Windows Update). Double-clic sur `Lancer-Dashboard.bat`.
