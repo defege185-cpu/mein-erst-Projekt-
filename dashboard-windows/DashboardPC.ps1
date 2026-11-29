@@ -816,7 +816,8 @@ $Checks = @(
 
     @{ Id = 'restore'; Cat = 'Système'; Title = 'Points de restauration'; Test = {
         if (-not (Get-Command Get-ComputerRestorePoint -ErrorAction SilentlyContinue)) { return (New-Result 'na' 'Non disponible sur cette édition de Windows.') }
-        $rp = @(Get-ComputerRestorePoint -ErrorAction Stop)
+        if (-not $script:IsClient) { return (New-Result 'na' 'Non disponible sur Windows Server.') }
+        try { $rp = @(Get-ComputerRestorePoint -ErrorAction Stop) } catch { return (New-Result 'na' ('Points de restauration non disponibles : ' + $_.Exception.Message)) }
         if (-not $rp.Count) { return (New-Result 'warn' 'Aucun point de restauration : en cas de problème après une mise à jour ou une installation, impossible de revenir en arrière.' @('restorepoint')) }
         $lastRp = ($rp | ForEach-Object { [Management.ManagementDateTimeConverter]::ToDateTime($_.CreationTime) } | Sort-Object -Descending | Select-Object -First 1)
         $days = [int]((Get-Date) - $lastRp).TotalDays
