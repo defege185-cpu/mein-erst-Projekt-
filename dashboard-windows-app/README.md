@@ -10,6 +10,9 @@ Mêmes fonctions que la [version PowerShell](../dashboard-windows/README.md) :
 
 - **Tableau de bord graphique en direct** : score de santé sur 100, jauges processeur / mémoire / carte graphique / disque,
   courbes d'activité et du réseau, disques, résultats par catégorie, évolution du score, fiche du PC, températures.
+- **Jauges du processeur, de la mémoire, de la carte graphique, du disque et de la carte mère** : modèle, utilisation,
+  température quand Windows la fournit, couleurs bleu froid / jaune tiède / rouge chaud, et un lien « Voir tous les détails »
+  (fréquences, cache, barrettes de mémoire, pilote, SMART du disque, BIOS, Secure Boot, TPM…).
 - **Analyse automatique** (au démarrage puis toutes les heures, en lecture seule) de 22 points de Windows et
   **réparations avec confirmation** : la fenêtre affiche les actions exactes et attend « Oui » (« Non » par défaut),
   point de restauration créé avant, boîte à outils de 12 réparations.

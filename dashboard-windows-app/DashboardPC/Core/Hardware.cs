@@ -1,0 +1,295 @@
+using System.Globalization;
+using System.Management;
+using System.Runtime.InteropServices;
+using Microsoft.Win32;
+
+namespace DashboardPC.Core;
+
+public enum Part { Cpu, Ram, Gpu, Disk, Board }
+
+/// <summary>Description courte d'un composant (affichée sous sa jauge).</summary>
+public sealed record PartSummary(string Name, string Sub);
+
+/// <summary>Une rubrique de la fenêtre « Détails » : un titre et des lignes « clé : valeur ».</summary>
+public sealed record DetailSection(string Title, List<(string Key, string Value)> Rows);
+
+/// <summary>Informations sur le matériel (lecture seule, WMI et registre).</summary>
+public static class Hardware
+{
+    private static string Clean(string s) => System.Text.RegularExpressions.Regex.Replace(s ?? "", @"\s+", " ").Trim();
+    private static string Ghz(double mhz) => string.Format(Fmt.Fr, "{0:0.00} GHz", mhz / 1000);
+    private static List<ManagementBaseObject> Q(string wql, string ns = @"root\cimv2") { try { return Wmi.Query(ns, wql); } catch { return []; } }
+
+    private static string MemType(int t) => t switch { 20 => "DDR", 21 => "DDR2", 24 => "DDR3", 26 => "DDR4", 34 => "DDR5", 30 => "LPDDR4", 35 => "LPDDR5", _ => "" };
+    private static string Bus(int b) => b switch { 17 => "NVMe", 11 => "SATA", 7 => "USB", 10 => "SAS", 8 => "RAID", 3 => "ATA", 12 => "SD", _ => "" };
+    private static string Media(int m) => m switch { 3 => "HDD", 4 => "SSD", 5 => "SCM", _ => "" };
+
+    /// <summary>Numéro du disque physique qui contient Windows (pour sa température).</summary>
+    public static string? SystemDiskId()
+    {
+        var letter = Fixes.SystemDrive[..1];
+        var p = Q($"SELECT DiskNumber FROM MSFT_Partition WHERE DriveLetter = '{letter}'", @"root\Microsoft\Windows\Storage").FirstOrDefault();
+        return p == null ? null : p.Num("DiskNumber").ToString(CultureInfo.InvariantCulture);
+    }
+
+    public static Dictionary<Part, PartSummary> Summaries()
+    {
+        var d = new Dictionary<Part, PartSummary>();
+        var cpu = Q("SELECT Name, NumberOfCores, NumberOfLogicalProcessors, MaxClockSpeed FROM Win32_Processor").FirstOrDefault();
+        d[Part.Cpu] = cpu == null ? new("Processeur", "") :
+            new(Clean(cpu.Str("Name")), $"{cpu.Num("NumberOfCores")} cœurs / {cpu.Num("NumberOfLogicalProcessors")} threads · {Ghz(cpu.Num("MaxClockSpeed"))}");
+
+        var mods = Q("SELECT Capacity, Speed, ConfiguredClockSpeed, SMBIOSMemoryType FROM Win32_PhysicalMemory");
+        var total = mods.Sum(m => m.Num("Capacity"));
+        var speed = mods.Select(m => Math.Max(m.Num("ConfiguredClockSpeed"), 0)).DefaultIfEmpty(0).Max();
+        if (speed == 0) speed = mods.Select(m => m.Num("Speed")).DefaultIfEmpty(0).Max();
+        var type = MemType((int)mods.Select(m => m.Num("SMBIOSMemoryType")).DefaultIfEmpty(0).Max());
+        d[Part.Ram] = new($"{Fmt.Size(total > 0 ? total : Native.Memory().ullTotalPhys)} {type}".Trim(),
+            $"{mods.Count} barrette(s){(speed > 0 ? $" · {speed:0} MT/s" : "")}");
+
+        var gpus = Q("SELECT Name, DriverVersion FROM Win32_VideoController").Where(g => !System.Text.RegularExpressions.Regex.IsMatch(g.Str("Name"), "Basic Display|Remote|Mirror|Virtual|Indirect")).ToList();
+        var gpu = gpus.OrderByDescending(g => GpuMemory(g.Str("Name"))).FirstOrDefault();
+        d[Part.Gpu] = gpu == null ? new("Carte graphique", "") :
+            new(Clean(gpu.Str("Name")), (GpuMemory(gpu.Str("Name")) is var vram and > 0 ? Fmt.Size(vram) + " · " : "") + "pilote " + gpu.Str("DriverVersion"));
+
+        var id = SystemDiskId();
+        var disk = Q("SELECT DeviceId, FriendlyName, MediaType, BusType, Size FROM MSFT_PhysicalDisk", @"root\Microsoft\Windows\Storage")
+            .FirstOrDefault(x => x.Str("DeviceId") == id);
+        d[Part.Disk] = disk == null ? new("Disque Windows", "") :
+            new(Clean(disk.Str("FriendlyName")), string.Join(" · ", new[] { Fmt.Size(disk.Num("Size")), Media((int)disk.Num("MediaType")), Bus((int)disk.Num("BusType")) }.Where(s => s != "")));
+
+        var bb = Q("SELECT Manufacturer, Product FROM Win32_BaseBoard").FirstOrDefault();
+        var bios = Q("SELECT SMBIOSBIOSVersion FROM Win32_BIOS").FirstOrDefault();
+        d[Part.Board] = bb == null ? new("Carte mère", "") :
+            new(Clean($"{bb.Str("Manufacturer")} {bb.Str("Product")}"), bios == null ? "" : "BIOS " + Clean(bios.Str("SMBIOSBIOSVersion")));
+        return d;
+    }
+
+    /// <summary>Mémoire vidéo réelle (le registre donne la bonne valeur au-delà de 4 Go, contrairement à WMI).</summary>
+    public static double GpuMemory(string name)
+    {
+        try
+        {
+            using var cls = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}");
+            if (cls == null) return 0;
+            foreach (var sub in cls.GetSubKeyNames())
+            {
+                using var k = cls.OpenSubKey(sub);
+                if (k == null || !string.Equals(Convert.ToString(k.GetValue("DriverDesc")), name, StringComparison.OrdinalIgnoreCase)) continue;
+                var v = k.GetValue("HardwareInformation.qwMemorySize") ?? k.GetValue("HardwareInformation.MemorySize");
+                if (v is long l) return l;
+                if (v is int i) return (uint)i;
+                if (v is byte[] b && b.Length >= 8) return BitConverter.ToInt64(b, 0);
+                if (v is byte[] b4 && b4.Length >= 4) return BitConverter.ToUInt32(b4, 0);
+            }
+        }
+        catch { }
+        return 0;
+    }
+
+    // ------------------------------------------------------------------ fenêtre « Détails »
+    public static List<DetailSection> Details(Part part, LiveMonitor mon)
+    {
+        var s = new List<DetailSection>();
+        switch (part)
+        {
+            case Part.Cpu:
+                foreach (var c in Q("SELECT * FROM Win32_Processor"))
+                {
+                    var rows = new List<(string, string)>
+                    {
+                        ("Modèle", Clean(c.Str("Name"))), ("Fabricant", c.Str("Manufacturer")),
+                        ("Cœurs / threads", $"{c.Num("NumberOfCores")} / {c.Num("NumberOfLogicalProcessors")}"),
+                        ("Fréquence de base", Ghz(c.Num("MaxClockSpeed"))), ("Fréquence actuelle", Ghz(c.Num("CurrentClockSpeed"))),
+                        ("Cache L2", Fmt.Size(c.Num("L2CacheSize") * 1024)), ("Cache L3", Fmt.Size(c.Num("L3CacheSize") * 1024)),
+                        ("Socket", c.Str("SocketDesignation")),
+                        ("Virtualisation", c.Bool("VirtualizationFirmwareEnabled") ? "activée dans le BIOS" : "désactivée (ou utilisée par Windows)"),
+                        ("Utilisation", $"{mon.Cpu:0} %"),
+                        ("Température", "non communiquée par Windows (il faut un pilote du fabricant : AMD Ryzen Master, Intel XTU, ou le logiciel de la carte mère)"),
+                    };
+                    s.Add(new("Processeur", rows));
+                }
+                break;
+
+            case Part.Ram:
+            {
+                var m = Native.Memory();
+                var arr = Q("SELECT MemoryDevices, MaxCapacityEx FROM Win32_PhysicalMemoryArray").FirstOrDefault();
+                var mods = Q("SELECT * FROM Win32_PhysicalMemory");
+                s.Add(new("Mémoire vive", new()
+                {
+                    ("Installée", Fmt.Size(mods.Sum(x => x.Num("Capacity")))), ("Utilisable par Windows", Fmt.Size(m.ullTotalPhys)),
+                    ("Utilisée", $"{Fmt.Size(m.ullTotalPhys - m.ullAvailPhys)} ({m.dwMemoryLoad} %)"), ("Disponible", Fmt.Size(m.ullAvailPhys)),
+                    ("Mémoire engagée", $"{Fmt.Size(m.ullTotalPageFile - m.ullAvailPageFile)} sur {Fmt.Size(m.ullTotalPageFile)}"),
+                    ("Emplacements", arr == null ? "?" : $"{mods.Count} utilisé(s) sur {arr.Num("MemoryDevices")}"),
+                    ("Maximum de la carte mère", arr == null || arr.Num("MaxCapacityEx") <= 0 ? "?" : Fmt.Size(arr.Num("MaxCapacityEx") * 1024)),
+                    ("Température", "non communiquée par Windows"),
+                }));
+                foreach (var x in mods)
+                {
+                    var conf = x.Num("ConfiguredClockSpeed"); var max = x.Num("Speed");
+                    s.Add(new("Barrette " + x.Str("DeviceLocator"), new()
+                    {
+                        ("Capacité", Fmt.Size(x.Num("Capacity"))), ("Type", MemType((int)x.Num("SMBIOSMemoryType"))),
+                        ("Vitesse actuelle", conf > 0 ? $"{conf:0} MT/s" : "?"), ("Vitesse maximale", max > 0 ? $"{max:0} MT/s" : "?"),
+                        ("Fabricant", Clean(x.Str("Manufacturer"))), ("Référence", Clean(x.Str("PartNumber"))),
+                    }));
+                }
+                if (mods.Any(x => x.Num("ConfiguredClockSpeed") > 0 && x.Num("Speed") > x.Num("ConfiguredClockSpeed") * 1.1))
+                    s.Add(new("Conseil", [("Vitesse", "La mémoire tourne moins vite qu'elle ne le peut : activez le profil XMP / EXPO dans le BIOS.")]));
+                break;
+            }
+
+            case Part.Gpu:
+                foreach (var g in Q("SELECT * FROM Win32_VideoController"))
+                {
+                    var name = Clean(g.Str("Name"));
+                    DateTime? drvDate = null;
+                    try { drvDate = ManagementDateTimeConverter.ToDateTime(g.Str("DriverDate")); } catch { }
+                    var rows = new List<(string, string)>
+                    {
+                        ("Modèle", name), ("Fabricant", g.Str("AdapterCompatibility")),
+                        ("Mémoire vidéo", GpuMemory(g.Str("Name")) is var v and > 0 ? Fmt.Size(v) : "?"),
+                        ("Pilote", g.Str("DriverVersion") + (drvDate != null ? $" du {drvDate:dd/MM/yyyy}" : "")),
+                        ("Affichage", g.Num("CurrentHorizontalResolution") > 0 ? $"{g.Num("CurrentHorizontalResolution")} × {g.Num("CurrentVerticalResolution")} à {g.Num("CurrentRefreshRate")} Hz" : "—"),
+                    };
+                    s.Add(new(name, rows));
+                }
+                if (s.Count > 0)
+                {
+                    var live = s[0].Rows;
+                    live.Add(("Utilisation (moteur 3D)", mon.Gpu is double u ? $"{u:0} %" : "n/d"));
+                    live.Add(("Température", mon.GpuTemp is int t ? $"{t} °C" : "non communiquée par le pilote"));
+                    if (mon.GpuFan is int f && f > 0) live.Add(("Ventilateur", $"{f} tr/min"));
+                }
+                var smi = LiveMonitor.NvidiaSmi();
+                if (smi != null)
+                {
+                    var r = Proc.Run(null, smi, "--query-gpu=power.draw,power.limit,memory.used,memory.total,fan.speed,clocks.gr,clocks.max.gr --format=csv,noheader,nounits", log: false, timeoutMs: 8000);
+                    var p = r.Lines.FirstOrDefault(l => l.Contains(','))?.Split(',').Select(x => x.Trim()).ToArray();
+                    if (p is { Length: >= 7 })
+                        s.Add(new("NVIDIA (nvidia-smi)", new()
+                        {
+                            ("Consommation", $"{p[0]} W sur {p[1]} W"), ("Mémoire vidéo utilisée", $"{p[2]} Mo sur {p[3]} Mo"),
+                            ("Ventilateur", $"{p[4]} %"), ("Fréquence", $"{p[5]} MHz (max {p[6]} MHz)"),
+                        }));
+                }
+                break;
+
+            case Part.Disk:
+            {
+                const string ns = @"root\Microsoft\Windows\Storage";
+                var rel = Q("SELECT * FROM MSFT_StorageReliabilityCounter", ns).ToDictionary(x => x.Str("DeviceId"), x => x);
+                foreach (var d in Q("SELECT * FROM MSFT_PhysicalDisk", ns))
+                {
+                    var rows = new List<(string, string)>
+                    {
+                        ("Taille", Fmt.Size(d.Num("Size"))),
+                        ("Type", string.Join(" · ", new[] { Media((int)d.Num("MediaType")), Bus((int)d.Num("BusType")) }.Where(x => x != ""))),
+                        ("État", (int)d.Num("HealthStatus") switch { 0 => "bon état", 1 => "avertissement", 2 => "défaillant", _ => "inconnu" }),
+                        ("Micrologiciel", d.Str("FirmwareVersion")),
+                    };
+                    if (rel.TryGetValue(d.Str("DeviceId"), out var c))
+                    {
+                        if (c.Num("Temperature") > 0) rows.Add(("Température", $"{c.Num("Temperature"):0} °C (max relevé {c.Num("TemperatureMax"):0} °C)"));
+                        if (c.Num("Wear") > 0) rows.Add(("Usure", $"{c.Num("Wear"):0} %"));
+                        if (c.Num("PowerOnHours") > 0) rows.Add(("Heures de fonctionnement", $"{c.Num("PowerOnHours"):0} h"));
+                        rows.Add(("Erreurs de lecture non corrigées", $"{c.Num("ReadErrorsUncorrected"):0}"));
+                    }
+                    s.Add(new($"Disque {d.Str("DeviceId")} : {Clean(d.Str("FriendlyName"))}", rows));
+                }
+                var vols = DriveInfo.GetDrives().Where(v => v.IsReady && v.DriveType == DriveType.Fixed)
+                    .Select(v => (v.Name.TrimEnd('\\') + " " + v.VolumeLabel, $"{Fmt.Size(v.AvailableFreeSpace)} libres sur {Fmt.Size(v.TotalSize)} ({v.DriveFormat})")).ToList();
+                s.Add(new("Lecteurs", vols));
+                break;
+            }
+
+            case Part.Board:
+            {
+                var bb = Q("SELECT * FROM Win32_BaseBoard").FirstOrDefault();
+                var bios = Q("SELECT * FROM Win32_BIOS").FirstOrDefault();
+                var cs = Q("SELECT Manufacturer, Model, SystemType FROM Win32_ComputerSystem").FirstOrDefault();
+                DateTime? biosDate = null;
+                try { if (bios != null) biosDate = ManagementDateTimeConverter.ToDateTime(bios.Str("ReleaseDate")); } catch { }
+                object? sb = null;
+                try { using var k = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\SecureBoot\State"); sb = k?.GetValue("UEFISecureBootEnabled"); } catch { }
+                var tpm = Q("SELECT SpecVersion, IsEnabled_InitialValue FROM Win32_Tpm", @"root\cimv2\Security\MicrosoftTpm").FirstOrDefault();
+                s.Add(new("Carte mère", new()
+                {
+                    ("Fabricant", Clean(bb?.Str("Manufacturer") ?? "")), ("Modèle", Clean(bb?.Str("Product") ?? "")), ("Révision", Clean(bb?.Str("Version") ?? "")),
+                    ("Ordinateur", cs == null ? "" : Clean($"{cs.Str("Manufacturer")} {cs.Str("Model")}")),
+                    ("Température", mon.BoardTemp is int t ? $"{t} °C (capteur ACPI)" : "non communiquée par le BIOS"),
+                }));
+                s.Add(new("BIOS / UEFI", new()
+                {
+                    ("Fabricant", Clean(bios?.Str("Manufacturer") ?? "")), ("Version", Clean(bios?.Str("SMBIOSBIOSVersion") ?? "")),
+                    ("Date", biosDate is DateTime dt ? dt.ToString("dd/MM/yyyy") : "?"),
+                    ("Démarrage sécurisé (Secure Boot)", sb is int v ? (v == 1 ? "activé" : "désactivé") : "non disponible (BIOS ancien mode)"),
+                    ("Puce TPM", tpm == null ? "non détectée" : "version " + tpm.Str("SpecVersion").Split(',')[0].Trim()),
+                }));
+                break;
+            }
+        }
+        return s;
+    }
+}
+
+/// <summary>Température et ventilateur de la carte graphique, comme le Gestionnaire des tâches (API D3DKMT de Windows, toutes marques).</summary>
+public static class GpuSensors
+{
+    [StructLayout(LayoutKind.Sequential)]
+    private struct AdapterInfo { public uint hAdapter; public uint LuidLow; public int LuidHigh; public uint NumOfSources; public int bPrecise; }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct EnumAdapters2 { public uint NumAdapters; public IntPtr pAdapters; }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct QueryAdapterInfo { public uint hAdapter; public int Type; public IntPtr pData; public uint DataSize; }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct AdapterPerfData
+    {
+        public uint PhysicalAdapterIndex;
+        public ulong MemoryFrequency, MaxMemoryFrequency, MaxMemoryFrequencyOC, MemoryBandwidth, PCIEBandwidth;
+        public uint FanRPM, Power;
+        public ulong Temperature;   // dixièmes de degré
+        public byte PowerStateOverride;
+    }
+    [StructLayout(LayoutKind.Sequential)] private struct CloseAdapter { public uint hAdapter; }
+    [DllImport("gdi32.dll")] private static extern int D3DKMTEnumAdapters2(ref EnumAdapters2 e);
+    [DllImport("gdi32.dll")] private static extern int D3DKMTQueryAdapterInfo(ref QueryAdapterInfo q);
+    [DllImport("gdi32.dll")] private static extern int D3DKMTCloseAdapter(ref CloseAdapter c);
+    private const int AdapterPerfDataType = 62;   // KMTQAITYPE_ADAPTERPERFDATA
+
+    public static (int? Temp, int? Fan) Read()
+    {
+        int? best = null, fan = null;
+        var e = new EnumAdapters2();
+        if (D3DKMTEnumAdapters2(ref e) != 0 || e.NumAdapters == 0) return (null, null);
+        int size = Marshal.SizeOf<AdapterInfo>();
+        var buf = Marshal.AllocHGlobal(size * (int)e.NumAdapters);
+        try
+        {
+            e.pAdapters = buf;
+            if (D3DKMTEnumAdapters2(ref e) != 0) return (null, null);
+            for (int i = 0; i < e.NumAdapters; i++)
+            {
+                var a = Marshal.PtrToStructure<AdapterInfo>(buf + i * size);
+                var perf = Marshal.AllocHGlobal(Marshal.SizeOf<AdapterPerfData>());
+                try
+                {
+                    Marshal.StructureToPtr(new AdapterPerfData(), perf, false);
+                    var q = new QueryAdapterInfo { hAdapter = a.hAdapter, Type = AdapterPerfDataType, pData = perf, DataSize = (uint)Marshal.SizeOf<AdapterPerfData>() };
+                    if (D3DKMTQueryAdapterInfo(ref q) == 0)
+                    {
+                        var p = Marshal.PtrToStructure<AdapterPerfData>(perf);
+                        var t = (int)Math.Round(p.Temperature / 10.0);
+                        if (t is > 5 and < 125 && (best == null || t > best)) { best = t; fan = p.FanRPM > 0 && p.FanRPM < 20000 ? (int)p.FanRPM : null; }
+                    }
+                }
+                finally { Marshal.FreeHGlobal(perf); }
+                var c = new CloseAdapter { hAdapter = a.hAdapter };
+                D3DKMTCloseAdapter(ref c);
+            }
+        }
+        finally { Marshal.FreeHGlobal(buf); }
+        return (best, fan);
+    }
+}

@@ -5,6 +5,8 @@ using System.Text;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -176,7 +178,15 @@ public sealed class MainUi
         var g = new PathGeometry(); g.Figures.Add(fig);
         path.Data = g;
     }
-    private static string UsageColor(double v, string normal) => v >= 90 ? "#F87171" : v >= 75 ? "#FBBF24" : normal;
+    // Trois couleurs : bleu froid (faible), jaune tiède (moyen), rouge chaud (élevé).
+    public const string Cold = "#3B82F6", Warm = "#FBBF24", Hot = "#EF4444";
+    private static string UsageColor(double v, string normal = Cold) => v >= 85 ? Hot : v >= 60 ? Warm : Cold;
+    private static string TempColor(int t, int warm, int hot) => t >= hot ? Hot : t >= warm ? Warm : Cold;
+    /// <summary>Seuils de température (tiède, chaud) en °C, par composant.</summary>
+    private static (int Warm, int Hot) TempLimits(Part p) => p switch
+    {
+        Part.Gpu => (70, 83), Part.Disk => (50, 60), Part.Board => (50, 70), _ => (70, 85),
+    };
     private static string ScoreColor(int s) => s >= 85 ? "#5BD48A" : s >= 60 ? "#FBBF24" : "#F87171";
 
     private static void SetLine(Polyline line, IList<double> values, double max, double w, double h, Polygon? fill = null)
@@ -436,7 +446,7 @@ public sealed class MainUi
     {
         var score = Checks.Score(_results);
         var col = ScoreColor(score);
-        SetRing(C<Path>("ArcScore"), score, 168, 16, col);
+        SetRing(C<Path>("ArcScore"), score, 168, 8, col);
         var ts = C<TextBlock>("TxtScore"); ts.Text = score.ToString(); ts.Foreground = Br(col);
         int nc = _results.Count(r => r.Level == Level.Crit), nw = _results.Count(r => r.Level == Level.Warn),
             ni = _results.Count(r => r.Level == Level.Info), no = _results.Count(r => r.Level == Level.Ok);
@@ -526,11 +536,11 @@ public sealed class MainUi
             panel.Children.Add(dp);
             var bar = Bar(used, 100, UsageColor(used, "#3B82F6"), 12); bar.Margin = Th(0, 0, 0, 14); bar.ToolTip = $"{used:0} % utilisés";
             panel.Children.Add(bar);
-            if (isSys)
+            if (isSys && _gauges.TryGetValue(Part.Disk, out var gd))
             {
-                SetRing(C<Path>("ArcDisk"), used, 96, 10, UsageColor(used, "#F59E0B"));
-                C<TextBlock>("TxtDisk").Text = $"{used:0} %";
-                C<TextBlock>("LblDisk").Text = $"Disque {d.Name.TrimEnd('\\')}\n{Fmt.Size(d.AvailableFreeSpace)} libres";
+                SetRing(gd.Arc, used, GaugeSize, GaugeThick, UsageColor(used));
+                gd.Value.Text = $"{used:0} %";
+                gd.Extra.Text = $"Disque {d.Name.TrimEnd('\\')} · {Fmt.Size(d.AvailableFreeSpace)} libres";
             }
         }
     }
@@ -727,15 +737,26 @@ public sealed class MainUi
         var m = _mon;
         if (!m.Ready || m.Stamp == _lastStamp) return;
         _lastStamp = m.Stamp;
-        Push(_hCpu, m.Cpu); SetRing(C<Path>("ArcCpu"), m.Cpu, 96, 10, UsageColor(m.Cpu, "#3B82F6")); C<TextBlock>("TxtCpu").Text = $"{m.Cpu:0} %";
-        Push(_hRam, m.Ram); SetRing(C<Path>("ArcRam"), m.Ram, 96, 10, UsageColor(m.Ram, "#A78BFA")); C<TextBlock>("TxtRam").Text = $"{m.Ram:0} %";
-        C<TextBlock>("LblRam").Text = $"Mémoire\n{Fmt.Size(m.RamUsed)} / {Fmt.Size(m.RamTotal)}";
-        if (m.Gpu is double g) { Push(_hGpu, g); SetRing(C<Path>("ArcGpu"), g, 96, 10, UsageColor(g, "#34D399")); C<TextBlock>("TxtGpu").Text = $"{g:0} %"; }
-        else C<TextBlock>("TxtGpu").Text = "n/d";
-        var temps = new List<string>();
-        if (m.GpuTemp is int gt) { temps.Add($"Carte graphique : {gt} °C"); C<TextBlock>("LblGpu").Text = $"Carte graphique\n{gt} °C"; }
-        if (m.CpuTemp is int ct) temps.Add($"Capteur de la carte mère : {ct} °C");
-        C<TextBlock>("TxtTemps").Text = temps.Count > 0 ? "Températures : " + string.Join("  ·  ", temps) : "Températures : non communiquées à Windows par ce PC (utilisez le logiciel du fabricant).";
+        Push(_hCpu, m.Cpu);
+        var gc = _gauges[Part.Cpu]; SetRing(gc.Arc, m.Cpu, GaugeSize, GaugeThick, UsageColor(m.Cpu)); gc.Value.Text = $"{m.Cpu:0} %";
+        Push(_hRam, m.Ram);
+        var gr = _gauges[Part.Ram]; SetRing(gr.Arc, m.Ram, GaugeSize, GaugeThick, UsageColor(m.Ram)); gr.Value.Text = $"{m.Ram:0} %";
+        gr.Extra.Text = $"{Fmt.Size(m.RamUsed)} utilisés sur {Fmt.Size(m.RamTotal)}";
+        var gg = _gauges[Part.Gpu];
+        if (m.Gpu is double g) { Push(_hGpu, g); SetRing(gg.Arc, g, GaugeSize, GaugeThick, UsageColor(g)); gg.Value.Text = $"{g:0} %"; }
+        else gg.Value.Text = "n/d";
+        SetTemp(Part.Cpu, null, "Windows ne donne pas la température du processeur sans pilote spécial du fabricant (AMD Ryzen Master, Intel XTU…).");
+        SetTemp(Part.Ram, null, "Windows ne donne pas la température de la mémoire.");
+        SetTemp(Part.Gpu, m.GpuTemp, "Le pilote de la carte graphique ne communique pas sa température.");
+        SetTemp(Part.Disk, m.DiskTemp, "Le disque ne communique pas sa température.");
+        SetTemp(Part.Board, m.BoardTemp, "La carte mère ne communique pas de température à Windows (capteur ACPI absent).");
+        var gb = _gauges[Part.Board];
+        if (m.BoardTemp is int bt)
+        {
+            var (w, h) = TempLimits(Part.Board);
+            SetRing(gb.Arc, bt, GaugeSize, GaugeThick, TempColor(bt, w, h)); gb.Value.Text = $"{bt} °C";
+        }
+        else gb.Value.Text = "n/d";
 
         var cv = C<Canvas>("CvLive");
         SetLine(C<Polyline>("PlCpu"), _hCpu, 100, cv.ActualWidth, cv.ActualHeight, C<Polygon>("PgCpu"));
@@ -749,6 +770,126 @@ public sealed class MainUi
         SetLine(C<Polyline>("PlDown"), _hDown, max, cn.ActualWidth, cn.ActualHeight, C<Polygon>("PgDown"));
         SetLine(C<Polyline>("PlUp"), _hUp, max, cn.ActualWidth, cn.ActualHeight);
         C<TextBlock>("TxtNetScale").Text = "Échelle : " + Fmt.Rate(max) + " · 2 dernières minutes";
+    }
+
+    // ------------------------------------------------------------------ jauges et détails du matériel
+    private const double GaugeSize = 112, GaugeThick = 5;
+    private sealed record Gauge(Path Arc, TextBlock Value, TextBlock Name, TextBlock Sub, TextBlock Extra, TextBlock Temp);
+    private readonly Dictionary<Part, Gauge> _gauges = new();
+
+    private void BuildGauges()
+    {
+        var grid = C<UniformGrid>("GaugeGrid");
+        foreach (var (part, title) in new[] { (Part.Cpu, "Processeur"), (Part.Ram, "Mémoire"), (Part.Gpu, "Carte graphique"), (Part.Disk, "Disque"), (Part.Board, "Carte mère") })
+        {
+            var sp = new StackPanel { Margin = Th(6, 0, 6, 0) };
+            var ring = new Grid { Width = GaugeSize, Height = GaugeSize, HorizontalAlignment = HorizontalAlignment.Center };
+            ring.Children.Add(new Ellipse { Stroke = Br("#232A38"), StrokeThickness = GaugeThick });
+            var arc = new Path { StrokeThickness = GaugeThick, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, Stroke = Br(Cold) };
+            ring.Children.Add(arc);
+            var val = new TextBlock { Text = "--", FontSize = 22, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Foreground = Br("#E6E9EF") };
+            ring.Children.Add(val);
+            sp.Children.Add(ring);
+            TextBlock Line(string text, string color, double size, bool bold = false, double top = 2)
+            {
+                var t = Text(text, color, size, bold, Th(0, top, 0, 0));
+                t.TextAlignment = TextAlignment.Center; t.HorizontalAlignment = HorizontalAlignment.Center;
+                sp.Children.Add(t); return t;
+            }
+            Line(title, "#E6E9EF", 13, true, 10);
+            var name = Line("…", "#C3CAD6", 11.5);
+            var sub = Line("", "#97A1B3", 11);
+            var extra = Line("", "#97A1B3", 11);
+            var temp = Line("Température : …", "#97A1B3", 12, true, 6);
+            var link = new Hyperlink(new Run("Voir tous les détails ›")) { Foreground = Br("#7FB0FF"), TextDecorations = null, Cursor = System.Windows.Input.Cursors.Hand };
+            var p = part;
+            link.Click += (_, _) => _ = ShowDetails(p, title);
+            var lt = new TextBlock(link) { HorizontalAlignment = HorizontalAlignment.Center, Margin = Th(0, 8, 0, 0), FontSize = 12 };
+            sp.Children.Add(lt);
+            grid.Children.Add(sp);
+            _gauges[part] = new Gauge(arc, val, name, sub, extra, temp);
+        }
+        Task.Run(Hardware.Summaries).ContinueWith(t =>
+        {
+            if (t.Result == null) return;
+            foreach (var (part, sum) in t.Result)
+            {
+                var g = _gauges[part];
+                g.Name.Text = sum.Name; g.Sub.Text = sum.Sub;
+                g.Name.ToolTip = sum.Name;
+            }
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    private void SetTemp(Part part, int? temp, string why)
+    {
+        var t = _gauges[part].Temp;
+        if (temp is int v)
+        {
+            var (w, h) = TempLimits(part);
+            t.Text = $"🌡 {v} °C"; t.Foreground = Br(TempColor(v, w, h));
+            t.ToolTip = $"{(v >= h ? "Chaud" : v >= w ? "Tiède" : "Froid")} : tiède à partir de {w} °C, chaud à partir de {h} °C.";
+        }
+        else { t.Text = "🌡 n/d"; t.Foreground = Br("#6B7590"); t.ToolTip = why; }
+    }
+
+    private async Task ShowDetails(Part part, string title)
+    {
+        var win = new Window
+        {
+            Title = "Détails : " + title, Owner = W, Width = 640, Height = 640, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Background = Br("#0E1116"), Foreground = Br("#E6E9EF"), FontFamily = new FontFamily("Segoe UI"), Icon = W.Icon,
+        };
+        var root = new StackPanel { Margin = Th(20, 16, 20, 20) };
+        var head = new DockPanel { Margin = Th(0, 0, 0, 10) };
+        var refresh = new Button { Content = "Actualiser", Style = (Style)W.FindResource("Small") };
+        DockPanel.SetDock(refresh, Dock.Right); head.Children.Add(refresh);
+        head.Children.Add(Text(title, "#E6E9EF", 20, true));
+        root.Children.Add(head);
+        var body = new StackPanel();
+        root.Children.Add(body);
+        win.Content = new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        foreach (var key in W.Resources.Keys) win.Resources[key] = W.Resources[key];
+
+        async Task Load()
+        {
+            body.Children.Clear();
+            body.Children.Add(Text("Lecture des informations…", "#97A1B3", 12.5));
+            List<DetailSection> sections;
+            try { sections = await Task.Run(() => Hardware.Details(part, _mon)); }
+            catch (Exception ex) { body.Children.Clear(); body.Children.Add(Text("Informations indisponibles : " + ex.Message, Hot, 12.5)); return; }
+            body.Children.Clear();
+            foreach (var sec in sections)
+            {
+                var card = Card();
+                var sp = new StackPanel();
+                sp.Children.Add(Text(sec.Title, "#E6E9EF", 14, true, Th(0, 0, 0, 8)));
+                var g = new Grid();
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(190) });
+                g.ColumnDefinitions.Add(new ColumnDefinition());
+                foreach (var (k, v) in sec.Rows.Where(r => !string.IsNullOrWhiteSpace(r.Value)))
+                {
+                    int row = g.RowDefinitions.Count;
+                    g.RowDefinitions.Add(new RowDefinition());
+                    var kt = Text(k, "#97A1B3", 12.5, false, Th(0, 0, 12, 6));
+                    var vt = new TextBox
+                    {
+                        Text = v, IsReadOnly = true, BorderThickness = new Thickness(0), Background = Brushes.Transparent,
+                        Foreground = Br(v.Contains("°C") && int.TryParse(new string(v.TakeWhile(char.IsDigit).ToArray()), out var deg) ? TempColor(deg, TempLimits(part).Warm, TempLimits(part).Hot) : "#E6E9EF"),
+                        FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = Th(0, 0, 0, 6), Padding = new Thickness(0),
+                    };
+                    Grid.SetRow(kt, row); Grid.SetRow(vt, row); Grid.SetColumn(vt, 1);
+                    g.Children.Add(kt); g.Children.Add(vt);
+                }
+                sp.Children.Add(g);
+                card.Child = sp;
+                body.Children.Add(card);
+            }
+            body.Children.Add(Text($"Relevé à {DateTime.Now:HH:mm:ss}. Le texte peut être sélectionné et copié.", "#6B7590", 11));
+        }
+        refresh.Click += async (_, _) => await Load();
+        win.Show();
+        await Load();
     }
 
     // ------------------------------------------------------------------ rapport
@@ -853,7 +994,7 @@ public sealed class MainUi
         C<TextBlock>("TxtVersion").Text = "Version " + Version;
         C<TextBlock>("TxtDataPath").Text = "Journal, historique et rapports : " + AppLog.DataPath;
         AppLog.Write($"Dashboard PC {Version} (application native) démarré - Windows build {Environment.OSVersion.Version.Build}.");
-        BuildInfo(); UpdateDisks(); BuildTools(); UpdateHistoryChart(); UpdateUpdCounts();
+        BuildGauges(); BuildInfo(); UpdateDisks(); BuildTools(); UpdateHistoryChart(); UpdateUpdCounts();
         C<TextBlock>("TxtWgMsg").Text = "Cliquez sur « Rechercher » pour vérifier vos logiciels.";
         C<TextBlock>("TxtWuMsg").Text = "Cliquez sur « Rechercher » pour vérifier Windows Update.";
         C<TextBlock>("TxtClock").Text = DateTime.Now.ToString("dddd d MMMM · HH:mm", Fmt.Fr);

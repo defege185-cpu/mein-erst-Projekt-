@@ -194,16 +194,16 @@
               <ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
             <Grid.RowDefinitions>
-              <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+              <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
             <!-- Score de santé -->
-            <Border Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2" Style="{StaticResource Card}">
+            <Border Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Style="{StaticResource Card}">
               <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                 <Grid Width="168" Height="168" VerticalAlignment="Center">
-                  <Ellipse Style="{StaticResource Track}" StrokeThickness="16"/>
-                  <Path x:Name="ArcScore" StrokeThickness="16" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Stroke="#3A4356"/>
+                  <Ellipse Style="{StaticResource Track}" StrokeThickness="8"/>
+                  <Path x:Name="ArcScore" StrokeThickness="8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Stroke="#3A4356"/>
                   <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                     <TextBlock x:Name="TxtScore" Text="--" FontSize="46" FontWeight="Bold" HorizontalAlignment="Center"/>
                     <TextBlock Text="sur 100" Style="{StaticResource Label}" HorizontalAlignment="Center"/>
@@ -228,50 +228,23 @@
               </Grid>
             </Border>
 
-            <!-- Jauges -->
-            <Border Grid.Row="0" Grid.Column="2" Grid.ColumnSpan="2" Style="{StaticResource Card}">
+            <!-- Jauges : processeur, mémoire, carte graphique, disque, carte mère (créées par le code) -->
+            <Border Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="4" Style="{StaticResource Card}">
               <StackPanel>
-                <TextBlock Text="Utilisation en direct" Style="{StaticResource H2}"/>
-                <UniformGrid Columns="4">
-                  <StackPanel>
-                    <Grid Width="96" Height="96">
-                      <Ellipse Style="{StaticResource Track}" StrokeThickness="10"/>
-                      <Path x:Name="ArcCpu" StrokeThickness="10" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Stroke="#3B82F6"/>
-                      <TextBlock x:Name="TxtCpu" Style="{StaticResource GaugeVal}" Text="--"/>
-                    </Grid>
-                    <TextBlock x:Name="LblCpu" Style="{StaticResource GaugeLbl}" Text="Processeur"/>
+                <DockPanel Margin="0,0,0,12">
+                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse Width="9" Height="9" Fill="#3B82F6" Margin="0,0,6,0"/><TextBlock Text="froid / faible" Style="{StaticResource Label}" Margin="0,0,14,0"/>
+                    <Ellipse Width="9" Height="9" Fill="#FBBF24" Margin="0,0,6,0"/><TextBlock Text="tiède / moyen" Style="{StaticResource Label}" Margin="0,0,14,0"/>
+                    <Ellipse Width="9" Height="9" Fill="#EF4444" Margin="0,0,6,0"/><TextBlock Text="chaud / élevé" Style="{StaticResource Label}"/>
                   </StackPanel>
-                  <StackPanel>
-                    <Grid Width="96" Height="96">
-                      <Ellipse Style="{StaticResource Track}" StrokeThickness="10"/>
-                      <Path x:Name="ArcRam" StrokeThickness="10" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Stroke="#A78BFA"/>
-                      <TextBlock x:Name="TxtRam" Style="{StaticResource GaugeVal}" Text="--"/>
-                    </Grid>
-                    <TextBlock x:Name="LblRam" Style="{StaticResource GaugeLbl}" Text="Mémoire"/>
-                  </StackPanel>
-                  <StackPanel>
-                    <Grid Width="96" Height="96">
-                      <Ellipse Style="{StaticResource Track}" StrokeThickness="10"/>
-                      <Path x:Name="ArcGpu" StrokeThickness="10" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Stroke="#34D399"/>
-                      <TextBlock x:Name="TxtGpu" Style="{StaticResource GaugeVal}" Text="--"/>
-                    </Grid>
-                    <TextBlock x:Name="LblGpu" Style="{StaticResource GaugeLbl}" Text="Carte graphique"/>
-                  </StackPanel>
-                  <StackPanel>
-                    <Grid Width="96" Height="96">
-                      <Ellipse Style="{StaticResource Track}" StrokeThickness="10"/>
-                      <Path x:Name="ArcDisk" StrokeThickness="10" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Stroke="#F59E0B"/>
-                      <TextBlock x:Name="TxtDisk" Style="{StaticResource GaugeVal}" Text="--"/>
-                    </Grid>
-                    <TextBlock x:Name="LblDisk" Style="{StaticResource GaugeLbl}" Text="Disque Windows"/>
-                  </StackPanel>
-                </UniformGrid>
-                <TextBlock x:Name="TxtTemps" Style="{StaticResource Label}" Margin="0,14,0,0" TextWrapping="Wrap" Text=""/>
+                  <TextBlock Text="Utilisation et températures en direct" Style="{StaticResource H2}" Margin="0"/>
+                </DockPanel>
+                <UniformGrid x:Name="GaugeGrid" Columns="5"/>
               </StackPanel>
             </Border>
 
             <!-- Graphique d'activité -->
-            <Border Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" Style="{StaticResource Card}">
+            <Border Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3" Style="{StaticResource Card}">
               <StackPanel>
                 <DockPanel Margin="0,0,0,10">
                   <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
@@ -306,7 +279,7 @@
             </Border>
 
             <!-- Réseau -->
-            <Border Grid.Row="1" Grid.Column="3" Style="{StaticResource Card}">
+            <Border Grid.Row="1" Grid.Column="2" Style="{StaticResource Card}">
               <StackPanel>
                 <TextBlock Text="Réseau" Style="{StaticResource H2}"/>
                 <UniformGrid Columns="2" Margin="0,0,0,8">
@@ -331,7 +304,7 @@
             </Border>
 
             <!-- Disques -->
-            <Border Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2" Style="{StaticResource Card}">
+            <Border Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="2" Style="{StaticResource Card}">
               <StackPanel>
                 <TextBlock Text="Disques" Style="{StaticResource H2}"/>
                 <StackPanel x:Name="DiskPanel"/>
@@ -339,7 +312,7 @@
             </Border>
 
             <!-- Problèmes par catégorie -->
-            <Border Grid.Row="2" Grid.Column="2" Style="{StaticResource Card}">
+            <Border Grid.Row="2" Grid.Column="3" Style="{StaticResource Card}">
               <StackPanel>
                 <TextBlock Text="Résultats par catégorie" Style="{StaticResource H2}"/>
                 <StackPanel x:Name="CatPanel">
@@ -349,7 +322,7 @@
             </Border>
 
             <!-- Mises à jour -->
-            <Border Grid.Row="2" Grid.Column="3" Style="{StaticResource Card}">
+            <Border Grid.Row="1" Grid.Column="3" Style="{StaticResource Card}">
               <StackPanel>
                 <TextBlock Text="Mises à jour" Style="{StaticResource H2}"/>
                 <DockPanel Margin="0,0,0,8">
@@ -366,7 +339,7 @@
             </Border>
 
             <!-- Historique -->
-            <Border Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="2" Style="{StaticResource Card}">
+            <Border Grid.Row="3" Grid.Column="2" Grid.ColumnSpan="2" Style="{StaticResource Card}">
               <StackPanel>
                 <TextBlock Text="Évolution du score de santé" Style="{StaticResource H2}"/>
                 <Border Height="130" BorderBrush="#232A38" BorderThickness="0,0,0,1">
@@ -380,7 +353,7 @@
             </Border>
 
             <!-- Système -->
-            <Border Grid.Row="3" Grid.Column="2" Grid.ColumnSpan="2" Style="{StaticResource Card}">
+            <Border Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="4" Style="{StaticResource Card}">
               <StackPanel>
                 <TextBlock Text="Ce PC" Style="{StaticResource H2}"/>
                 <Grid x:Name="InfoGrid">
