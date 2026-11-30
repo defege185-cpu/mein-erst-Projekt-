@@ -91,7 +91,16 @@ jobs:
         run: |
           $tag = "dashboard-app-v${{ steps.v.outputs.version }}"
           gh release view $tag 2>$null | Out-Null
-          if ($LASTEXITCODE -eq 0) { "La version est déjà publiée : rien à faire."; exit 0 }
-          (Get-Content ../.github/dashboard-app-notes.md -Raw) -replace '__VERSION__', '${{ steps.v.outputs.version }}' | Set-Content notes.md -Encoding utf8
-          gh release create $tag "dist/DashboardPC-Setup-${{ steps.v.outputs.version }}.exe" "dist/DashboardPC-${{ steps.v.outputs.version }}-portable.exe" `
-            --title "Dashboard PC ${{ steps.v.outputs.version }} (application Windows)" --notes-file notes.md --target "${{ github.sha }}" --latest=false
+          if ($LASTEXITCODE -eq 0) { "La version est déjà publiée." }
+          else {
+            (Get-Content ../.github/dashboard-app-notes.md -Raw) -replace '__VERSION__', '${{ steps.v.outputs.version }}' | Set-Content notes.md -Encoding utf8
+            gh release create $tag "dist/DashboardPC-Setup-${{ steps.v.outputs.version }}.exe" "dist/DashboardPC-${{ steps.v.outputs.version }}-portable.exe" `
+              --title "Dashboard PC ${{ steps.v.outputs.version }} (application Windows)" --notes-file notes.md --target "${{ github.sha }}" --latest=false
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
+          # Vidéo de démonstration (4K, sous-titres anglais) jointe à la version
+          if (Test-Path docs/video/DashboardPC-demo-4K.mp4) {
+            gh release upload $tag docs/video/DashboardPC-demo-4K.mp4 docs/video/DashboardPC-demo-4K.en.srt --clobber
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
+          exit 0
