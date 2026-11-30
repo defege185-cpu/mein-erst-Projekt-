@@ -100,7 +100,7 @@ jobs:
           }
           # Vidéo de démonstration (4K, sous-titres anglais) jointe à la version
           if (Test-Path docs/video/DashboardPC-demo-4K.mp4) {
-            gh release upload $tag docs/video/DashboardPC-demo-4K.mp4 docs/video/DashboardPC-demo-4K.en.srt --clobber
+            gh release upload $tag (Get-ChildItem docs/video -Include *.mp4,*.srt -Recurse | ForEach-Object FullName) --clobber
             if ($LASTEXITCODE -ne 0) { exit 1 }
           }
           exit 0
