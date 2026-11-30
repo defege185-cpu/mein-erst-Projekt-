@@ -31,6 +31,10 @@ public sealed class HistoryPoint
     public int Score { get; set; }
     public int Crit { get; set; }
     public int Warn { get; set; }
+    public int Info { get; set; }
+    public int Ok { get; set; }
+    /// <summary>Problèmes trouvés, sous la forme « niveau|titre : détail ».</summary>
+    public List<string> Problems { get; set; } = new();
 }
 
 /// <summary>File d'attente : une seule opération à la fois ; les actions demandées passent avant les recherches automatiques.</summary>
@@ -473,33 +477,21 @@ public sealed class MainUi
 
     private void AddHistoryPoint()
     {
-        _history.Add(new HistoryPoint { Date = DateTime.Now, Score = Checks.Score(_results), Crit = _results.Count(r => r.Level == Level.Crit), Warn = _results.Count(r => r.Level == Level.Warn) });
+        _history.Add(new HistoryPoint
+        {
+            Date = DateTime.Now, Score = Checks.Score(_results),
+            Crit = _results.Count(r => r.Level == Level.Crit), Warn = _results.Count(r => r.Level == Level.Warn),
+            Info = _results.Count(r => r.Level == Level.Info), Ok = _results.Count(r => r.Level == Level.Ok),
+            Problems = _results.Where(r => r.Level is Level.Crit or Level.Warn or Level.Info).OrderBy(r => r.Level)
+                .Select(r => $"{r.Level.ToString().ToLowerInvariant()}|{r.Title} : {(r.Detail.Length > 160 ? r.Detail[..157] + "..." : r.Detail)}").ToList(),
+        });
         if (_history.Count > 30) _history = _history.TakeLast(30).ToList();
         if (_captureDir == null) try { File.WriteAllText(_historyFile, JsonSerializer.Serialize(_history)); } catch { }
         UpdateHistoryChart();
     }
 
-    private void UpdateHistoryChart()
-    {
-        var hp = C<Grid>("HistPanel");
-        hp.Children.Clear(); hp.ColumnDefinitions.Clear();
-        if (_history.Count == 0) return;
-        int slots = Math.Max(12, _history.Count);
-        for (int i = 0; i < slots; i++) hp.ColumnDefinitions.Add(new ColumnDefinition());
-        int off = slots - _history.Count;
-        for (int i = 0; i < _history.Count; i++)
-        {
-            var h = _history[i];
-            var bar = new Border
-            {
-                VerticalAlignment = VerticalAlignment.Bottom, Margin = Th(3, 0, 3, 0), Height = Math.Max(4, 124.0 * h.Score / 100),
-                Background = Br(ScoreColor(h.Score)), CornerRadius = new CornerRadius(4, 4, 0, 0), ToolTip = $"{h.Date:dd/MM HH:mm} : {h.Score}/100",
-            };
-            Grid.SetColumn(bar, off + i); hp.Children.Add(bar);
-        }
-        C<TextBlock>("TxtHistFirst").Text = $"{_history[0].Date:dd/MM/yyyy}";
-        C<TextBlock>("TxtHistLast").Text = $"{_history[^1].Date:dd/MM/yyyy HH:mm} · {_history.Count} analyse(s)";
-    }
+    private HistoryChart _histChart = null!;
+    private void UpdateHistoryChart() => _histChart.SetData(_history);
 
     // ------------------------------------------------------------------ disques et fiche du PC
     private void UpdateDisks()
@@ -976,6 +968,7 @@ public sealed class MainUi
         _netChart = new LiveChart(C<Canvas>("CvNet"), C<Canvas>("CvNetAxis"), C<StackPanel>("NetChips"), C<TextBlock>("TxtNetScale"), Slots, Fmt.Rate, autoScale: true, minScale: 125000)
             { AllLabel = "les deux courbes" };
         _netChart.Add("Réception", "#38BDF8"); _netChart.Add("Envoi", "#F472B6");
+        _histChart = new HistoryChart(C<Canvas>("CvHist"), C<Canvas>("CvHistAxis"), C<UniformGrid>("HistStats"), C<Border>("HistDetail"), C<TextBlock>("TxtHistFirst"), C<TextBlock>("TxtHistLast"));
         BuildGauges(); BuildInfo(); UpdateDisks(); BuildTools(); UpdateHistoryChart(); UpdateUpdCounts();
         C<TextBlock>("TxtWgMsg").Text = "Cliquez sur « Rechercher » pour vérifier vos logiciels.";
         C<TextBlock>("TxtWuMsg").Text = "Cliquez sur « Rechercher » pour vérifier Windows Update.";

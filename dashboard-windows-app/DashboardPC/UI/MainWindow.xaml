@@ -324,17 +324,21 @@
               </StackPanel>
             </Border>
 
-            <!-- Historique -->
+            <!-- Historique du score (courbe dessinée par le code) -->
             <Border Grid.Row="3" Grid.Column="2" Grid.ColumnSpan="2" Style="{StaticResource Card}">
               <StackPanel>
-                <TextBlock Text="Évolution du score de santé" Style="{StaticResource H2}"/>
-                <Border Height="130" BorderBrush="#232A38" BorderThickness="0,0,0,1">
-                  <Grid x:Name="HistPanel"/>
-                </Border>
-                <DockPanel Margin="0,4,0,0">
+                <TextBlock Text="Évolution du score de santé" Style="{StaticResource H2}" Margin="0,0,0,8"/>
+                <UniformGrid x:Name="HistStats" Columns="4" Margin="0,0,0,12"/>
+                <Grid Height="150">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="30"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                  <Canvas x:Name="CvHistAxis" Grid.Column="0"/>
+                  <Canvas x:Name="CvHist" Grid.Column="1" Background="Transparent" Cursor="Hand"/>
+                </Grid>
+                <DockPanel Margin="30,6,0,0">
                   <TextBlock x:Name="TxtHistLast" DockPanel.Dock="Right" Style="{StaticResource Label}" FontSize="10"/>
                   <TextBlock x:Name="TxtHistFirst" Style="{StaticResource Label}" FontSize="10" Text="Aucune analyse enregistrée."/>
                 </DockPanel>
+                <Border x:Name="HistDetail" Margin="0,12,0,0" Background="#12161D" BorderBrush="#232A38" BorderThickness="1" CornerRadius="10" Padding="14,10"/>
               </StackPanel>
             </Border>
 

@@ -114,7 +114,7 @@ public sealed class LiveChart
     }
 
     // ------------------------------------------------------------------ dessin
-    private static StreamGeometry Smooth(IReadOnlyList<Point> p, double h, bool close)
+    internal static StreamGeometry Smooth(IReadOnlyList<Point> p, double h, bool close)
     {
         var g = new StreamGeometry();
         using (var ctx = g.Open())
