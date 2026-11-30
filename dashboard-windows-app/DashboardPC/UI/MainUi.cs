@@ -455,20 +455,24 @@ public sealed class MainUi
         {
             var items = _results.Where(r => r.Cat == c && r.Level != Level.Na).ToList();
             if (items.Count == 0) continue;
-            var bad = items.Count(r => r.Level is Level.Crit or Level.Warn);
-            var dp = new DockPanel { Margin = Th(0, 0, 0, 2) };
-            var cnt = Text(bad > 0 ? $"{bad} problème(s)" : "OK", bad > 0 ? "#FBBF24" : "#5BD48A", 11.5);
+            // Trois couleurs : vert (OK), jaune (à surveiller ou conseil), rouge (critique)
+            const string Green = "#5BD48A", Yellow = "#FBBF24", Red = "#EF4444";
+            int nOk = items.Count(r => r.Level == Level.Ok), nMid = items.Count(r => r.Level is Level.Warn or Level.Info), nCrit = items.Count(r => r.Level == Level.Crit);
+            var (status, color) = nCrit > 0 ? ($"{nCrit} critique(s)", Red)
+                : items.Any(r => r.Level == Level.Warn) ? ($"{items.Count(r => r.Level == Level.Warn)} à surveiller", Yellow)
+                : nMid > 0 ? ($"{nMid} conseil(s)", Yellow) : ("OK", Green);
+            var dp = new DockPanel { Margin = Th(0, 0, 0, 4) };
+            var cnt = Text(status, color, 11.5);
             DockPanel.SetDock(cnt, Dock.Right); dp.Children.Add(cnt);
             dp.Children.Add(Text(c, "#C3CAD6", 12.5));
             cat.Children.Add(dp);
-            var g = new Grid { Height = 8, Margin = Th(0, 0, 0, 10) };
+            var g = new Grid { Height = 4, Margin = Th(0, 0, 0, 12) };
             int k = 0;
-            foreach (var lv in new[] { Level.Ok, Level.Info, Level.Warn, Level.Crit })
+            foreach (var (n, col, label) in new[] { (nOk, Green, "OK"), (nMid, Yellow, "À surveiller / conseil"), (nCrit, Red, "Critique") })
             {
-                var n = items.Count(r => r.Level == lv);
                 if (n == 0) continue;
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(n, GridUnitType.Star) });
-                var seg = new Border { Background = Br(LevelInfo[lv].Fg), Margin = Th(0, 0, 2, 0), CornerRadius = new CornerRadius(3), ToolTip = $"{Fmt.Label(lv)} : {n}" };
+                var seg = new Border { Background = Br(col), Margin = Th(0, 0, 3, 0), CornerRadius = new CornerRadius(2), ToolTip = $"{label} : {n}" };
                 Grid.SetColumn(seg, k++); g.Children.Add(seg);
             }
             cat.Children.Add(g);
