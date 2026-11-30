@@ -81,6 +81,8 @@
   }
 
   // Échantillonne les pixels allumés d'un dessin et en fait des cibles 3D.
+  // Échantillonne un dessin 2D et le transforme en coque 3D « gonflée » :
+  // bords denses et lumineux, faces avant/arrière bombées et clairsemées.
   function sample(draw, depth) {
     const c = document.createElement('canvas');
     c.width = W; c.height = H;
@@ -89,18 +91,51 @@
     g.lineJoin = 'miter'; g.lineCap = 'butt';
     draw(g);
     const d = g.getImageData(0, 0, W, H).data;
-    const pts = [];
     const step = Math.max(1, Math.round(Math.sqrt(W * H) / 520));
-    for (let y = 0; y < H; y += step)
-      for (let x = 0; x < W; x += step)
-        if (d[(y * W + x) * 4] > 128) pts.push(x, y);
-    const n = pts.length / 2;
+    const gw = Math.ceil(W / step), gh = Math.ceil(H / step);
+    // carte des distances au bord (chanfrein 3-4)
+    const BIG = 1e9, dist = new Float32Array(gw * gh);
+    for (let y = 0; y < gh; y++)
+      for (let x = 0; x < gw; x++)
+        dist[y * gw + x] = d[((y * step) * W + x * step) * 4] > 128 ? BIG : 0;
+    const at = (x, y) => (x < 0 || y < 0 || x >= gw || y >= gh) ? 0 : dist[y * gw + x];
+    for (let y = 0; y < gh; y++)
+      for (let x = 0; x < gw; x++) {
+        const k = y * gw + x; if (!dist[k]) continue;
+        dist[k] = Math.min(dist[k], at(x - 1, y) + 3, at(x, y - 1) + 3, at(x - 1, y - 1) + 4, at(x + 1, y - 1) + 4);
+      }
+    for (let y = gh - 1; y >= 0; y--)
+      for (let x = gw - 1; x >= 0; x--) {
+        const k = y * gw + x; if (!dist[k]) continue;
+        dist[k] = Math.min(dist[k], at(x + 1, y) + 3, at(x, y + 1) + 3, at(x + 1, y + 1) + 4, at(x - 1, y + 1) + 4);
+      }
+    const edge = [], inner = [];
+    let dmax = 1;
+    for (let y = 0; y < gh; y++)
+      for (let x = 0; x < gw; x++) {
+        const v = dist[y * gw + x]; if (!v) continue;
+        const dd = v / 3 * step; if (dd > dmax) dmax = dd;
+        (v <= 4 ? edge : inner).push(x * step, y * step, dd);
+      }
+    if (!inner.length) for (let i = 0; i < edge.length; i++) inner.push(edge[i]);
+    const ne = edge.length / 3, ni = inner.length / 3;
+    const Z = Math.min(depth, dmax * 1.1);       // épaisseur maximale de la coque
     const out = new Float32Array(N * 3);
     for (let i = 0; i < N; i++) {
-      const k = Math.floor(rnd() * n);
-      out[i * 3]     = pts[k * 2]     - W / 2 + (rnd() - 0.5) * step;
-      out[i * 3 + 1] = pts[k * 2 + 1] - H / 2 + (rnd() - 0.5) * step;
-      out[i * 3 + 2] = (rnd() - 0.5) * depth;
+      let x, y, z;
+      if (rnd() < 0.5) {                          // paroi du bord : bande 3D très dense
+        const k = Math.floor(rnd() * ne) * 3;
+        x = edge[k]; y = edge[k + 1];
+        z = (rnd() - 0.5) * 2 * Z * 0.18;
+      } else {                                    // faces bombées avant/arrière
+        const k = Math.floor(rnd() * ni) * 3;
+        x = inner[k]; y = inner[k + 1];
+        const h = Math.sqrt(Math.min(1, inner[k + 2] / dmax));
+        z = (rnd() < 0.5 ? -1 : 1) * Z * (0.18 + 0.82 * h);
+      }
+      out[i * 3]     = x - W / 2 + (rnd() - 0.5) * step;
+      out[i * 3 + 1] = y - H / 2 + (rnd() - 0.5) * step;
+      out[i * 3 + 2] = z;
     }
     return out;
   }
@@ -169,14 +204,14 @@
       g.stroke();
       // cercle
       g.beginPath(); g.arc(cx + pos[3][0], cy + pos[3][1], h, 0, TAU); g.stroke();
-    }, m * 0.05);
+    }, m * 0.16);
 
     // ROG
     targets.rog = sample(g => {
       fitFont(g, 'ROG', W * 0.86, portrait ? W * 0.42 : H * 0.42, 900);
       g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillText('ROG', W / 2, H / 2);
-    }, m * 0.06);
+    }, m * 0.16);
 
     // REPUBLIC OF GAMES
     targets.rep = sample(g => {
@@ -192,7 +227,7 @@
         fitFont(g, 'REPUBLIC OF GAMES', W * 0.86, H * 0.2, 900);
         g.fillText('REPUBLIC OF GAMES', W / 2, H / 2);
       }
-    }, m * 0.05);
+    }, m * 0.16);
   }
 
   // ---------- position d'une particule dans un état ----------
@@ -209,7 +244,7 @@
     let x = tg[i * 3], y = tg[i * 3 + 1], z = tg[i * 3 + 2];
     let ry, rx;
     if (name === 'sphere') { ry = a * 2; rx = -0.35; }           // 2 tours par boucle
-    else { ry = Math.sin(a * 3) * 0.32; rx = Math.sin(a * 2) * 0.08; }
+    else { ry = Math.sin(a * 3) * 0.55; rx = Math.sin(a * 2) * 0.12; }
     // petit frémissement
     const f = Math.min(W, H) * 0.0025;
     x += Math.sin(a * 7 + P.ph1[i]) * f; y += Math.sin(a * 9 + P.ph2[i]) * f;
@@ -272,9 +307,18 @@
         if (e < 1) {
           const bx = x, by = y, bz = z;
           const a = stateAt(prev.name, i, t);
-          x = a[0] + (bx - a[0]) * e;
-          y = a[1] + (by - a[1]) * e;
-          z = a[2] + (bz - a[2]) * e;
+          if (prev.name === 'scatter') {
+            // courbe de Bézier : le nuage se contracte au centre puis s'ouvre en forme
+            const u = 1 - e, c = 0.22;
+            const cx = (a[0] + bx) * 0.5 * c, cy = (a[1] + by) * 0.5 * c, cz = (a[2] + bz) * 0.5 * c;
+            x = u * u * a[0] + 2 * u * e * cx + e * e * bx;
+            y = u * u * a[1] + 2 * u * e * cy + e * e * by;
+            z = u * u * a[2] + 2 * u * e * cz + e * e * bz;
+          } else {
+            x = a[0] + (bx - a[0]) * e;
+            y = a[1] + (by - a[1]) * e;
+            z = a[2] + (bz - a[2]) * e;
+          }
           // léger tourbillon pendant le trajet
           const sw = Math.sin(e * Math.PI) * m * 0.06;
           x += Math.sin(P.ph1[i] + e * 3) * sw;
