@@ -289,6 +289,7 @@ public sealed class MainUi
             C<TextBlock>("TxtBusy2").Text = s2;
             C<TextBlock>("TxtBusyTime").Text = L.F("Temps écoulé : {0}  ·  Ne fermez pas la fenêtre. Les détails sont dans l'onglet Journal.", elTxt);
         }
+        if (c.Name.StartsWith("CMD : ")) C<TextBlock>("TxtConsoleStatus").Text = (c.Status2 != "" ? c.Status2 : L.T("En cours...")) + $"   ({elTxt})";
         if (c.Name == L.T("Analyse du PC"))
         {
             if (c.Progress >= 0) C<ProgressBar>("PbScan").Value = 100 * c.Progress;
@@ -912,6 +913,90 @@ public sealed class MainUi
         await Load();
     }
 
+    // ------------------------------------------------------------------ onglet Terminal CMD
+    private void ConsoleWrite(string text, string? color = null)
+    {
+        var box = C<TextBox>("TxtConsole");
+        box.AppendText(text + "\r\n");
+        box.ScrollToEnd();
+    }
+
+    private void BuildTerminal()
+    {
+        var panel = C<StackPanel>("CmdPanel");
+        ConsoleWrite("Microsoft Windows [" + Environment.OSVersion.Version + "]");
+        ConsoleWrite(L.T("Les commandes lancées depuis la liste s'affichent ici."));
+        ConsoleWrite("");
+        foreach (var c in Commands.All())
+        {
+            var card = Card();
+            var sp = new StackPanel();
+            var head = new WrapPanel();
+            var t = Text(c.Title, "#E6E9EF", 14, true, Th(0, 0, 10, 0)); t.VerticalAlignment = VerticalAlignment.Center;
+            head.Children.Add(t);
+            head.Children.Add(Badge("⏱ " + c.Duration, "#97A1B3", "#1B2130"));
+            if (!c.Gui) head.Children.Add(Badge(L.T("administrateur"), "#FBBF24", "#33290F"));
+            if (c.Warning != null) head.Children.Add(Badge(L.T("modifie Windows"), "#F87171", "#3A1618"));
+            sp.Children.Add(head);
+            var code = new Border
+            {
+                Background = Br("#05070A"), CornerRadius = new CornerRadius(6), Padding = Th(10, 6, 10, 6), Margin = Th(0, 8, 0, 6),
+                Child = new TextBlock { Text = "> " + c.Cmd, FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = 12.5, Foreground = Br("#C7F0D2"), TextWrapping = TextWrapping.Wrap },
+            };
+            sp.Children.Add(code);
+            sp.Children.Add(Text(c.What, "#AEB6C6", 12.5));
+            if (c.Warning != null) sp.Children.Add(Text("⚠ " + c.Warning, "#FBBF24", 12, false, Th(0, 4, 0, 0)));
+            var btns = new WrapPanel { Margin = Th(0, 6, 0, 0) };
+            var run = new Button { Content = c.Gui ? L.T("Ouvrir") : L.T("Exécuter"), Style = (Style)W.FindResource("Small") };
+            run.Background = Br("#2F6FED");
+            run.Click += (_, _) => _ = RunCommand(c);
+            btns.Children.Add(run);
+            if (!c.Gui)
+            {
+                var inCmd = new Button { Content = L.T("Dans CMD"), Style = (Style)W.FindResource("Small"), ToolTip = L.T("Ouvrir une fenêtre CMD administrateur qui lance cette commande") };
+                inCmd.Click += (_, _) => { try { Commands.OpenCmdAdmin(c.Cmd); AppLog.Write("CMD : " + c.Cmd); } catch (Exception ex) { Info(ex.Message, MessageBoxImage.Warning); } };
+                btns.Children.Add(inCmd);
+            }
+            var copy = new Button { Content = L.T("Copier"), Style = (Style)W.FindResource("Small"), ToolTip = L.T("Copier la commande dans le presse-papiers") };
+            copy.Click += (_, _) => { try { Clipboard.SetText(c.Cmd); } catch { } };
+            btns.Children.Add(copy);
+            sp.Children.Add(btns);
+            card.Child = sp;
+            panel.Children.Add(card);
+        }
+        C<Button>("BtnCmd").Click += (_, _) => { try { Commands.OpenCmd(); } catch (Exception ex) { Info(ex.Message, MessageBoxImage.Warning); } };
+        C<Button>("BtnCmdAdmin").Click += (_, _) => { try { Commands.OpenCmdAdmin(); } catch (Exception ex) { Info(ex.Message, MessageBoxImage.Warning); } };
+        C<Button>("BtnConsoleClear").Click += (_, _) => C<TextBox>("TxtConsole").Clear();
+    }
+
+    private async Task RunCommand(CmdDef c)
+    {
+        if (c.Gui)
+        {
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(c.Exe, c.Args) { UseShellExecute = true }); AppLog.Write(L.T("Ouverture : ") + c.Cmd); }
+            catch (Exception ex) { Info(ex.Message, MessageBoxImage.Warning); }
+            return;
+        }
+        if (c.Warning != null && !Confirm(L.F("Lancer la commande :\n\n   {0}\n\n{1}\n\n{2}\n\nDurée : {3}. Continuer ?", c.Cmd, c.What, c.Warning, c.Duration), MessageBoxImage.Warning))
+            return;
+        var status = C<TextBlock>("TxtConsoleStatus");
+        ConsoleWrite(Environment.SystemDirectory + "> " + c.Cmd);
+        var (res, err) = await RunOp("CMD : " + c.Cmd, false, "cmd", ctx =>
+        {
+            ctx.OnLine = line =>
+            {
+                var l = line.StartsWith("  ") ? line[2..] : line;
+                if (l.StartsWith("> ")) return;
+                if (l.Contains('%') && l.Length < 70 && System.Text.RegularExpressions.Regex.IsMatch(l, @"\d\s?%")) return;   // progression : affichée en bas
+                W.Dispatcher.BeginInvoke(() => ConsoleWrite(l));
+            };
+            return Proc.Run(ctx, c.Exe, c.Args, c.Enc);
+        });
+        if (res == null) { ConsoleWrite(err == L.T("déjà en cours") ? L.T("Une commande est déjà en cours.") : L.T("ERREUR : ") + err); return; }
+        ConsoleWrite("");
+        status.Text = L.F("Terminé à {0:HH:mm:ss} · code de sortie {1}", DateTime.Now, res.Code);
+    }
+
     // ------------------------------------------------------------------ rapport
     private void ExportReport()
     {
@@ -1020,7 +1105,7 @@ public sealed class MainUi
             { AllLabel = L.T("les deux courbes") };
         _netChart.Add(L.T("Réception"), "#38BDF8"); _netChart.Add(L.T("Envoi"), "#F472B6");
         _histChart = new HistoryChart(C<Canvas>("CvHist"), C<Canvas>("CvHistAxis"), C<UniformGrid>("HistStats"), C<Border>("HistDetail"), C<TextBlock>("TxtHistFirst"), C<TextBlock>("TxtHistLast"));
-        BuildLanguageChips();
+        BuildLanguageChips(); BuildTerminal();
         BuildGauges(); BuildInfo(); UpdateDisks(); BuildTools(); UpdateHistoryChart(); UpdateUpdCounts();
         C<TextBlock>("TxtWgMsg").Text = L.T("Cliquez sur « Rechercher » pour vérifier vos logiciels.");
         C<TextBlock>("TxtWuMsg").Text = L.T("Cliquez sur « Rechercher » pour vérifier Windows Update.");

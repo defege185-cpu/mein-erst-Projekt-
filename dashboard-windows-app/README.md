@@ -23,6 +23,9 @@ Mêmes fonctions que la [version PowerShell](../dashboard-windows/README.md) :
   **réparations avec confirmation** : la fenêtre affiche les actions exactes et attend « Oui » (« Non » par défaut),
   point de restauration créé avant, boîte à outils de 12 réparations.
 - **Mises à jour** des logiciels (winget) et de Windows (Windows Update, pilotes compris), toujours confirmées.
+- **Terminal CMD** : explication de CMD et CMD administrateur, boutons pour les ouvrir, et commandes utiles prêtes à lancer
+  (`dism /analyzecomponentstore`, `dism /startcomponentcleanup`, `ipconfig /flushdns`, `sfc /scannow`, `cleanmgr`, `perfmon /rel`)
+  avec ce que fait chacune ; le résultat s'affiche dans une console intégrée.
 - **Journal** et **rapport** en page web.
 
 ## Installer

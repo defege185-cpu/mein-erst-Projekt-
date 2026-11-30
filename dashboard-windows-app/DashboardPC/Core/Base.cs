@@ -47,7 +47,9 @@ public sealed class OpContext(string name)
         Status = status; Status2 = "";
         if (progress >= 0) Progress = progress;
     }
-    public void Out(string line) => AppLog.Write("   " + line);
+    /// <summary>Reçoit aussi chaque ligne (console de l'onglet Terminal CMD).</summary>
+    public Action<string>? OnLine;
+    public void Out(string line) { AppLog.Write("   " + line); OnLine?.Invoke(line); }
 }
 
 public static class AppLog

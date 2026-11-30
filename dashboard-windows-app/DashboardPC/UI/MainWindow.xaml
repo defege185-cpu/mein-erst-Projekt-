@@ -436,6 +436,50 @@
         </ScrollViewer>
       </TabItem>
 
+      <!-- ===================== TERMINAL CMD ===================== -->
+      <TabItem Header="Terminal CMD">
+        <Grid Margin="0,0,0,8">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+          <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <TextBlock Text="Qu'est-ce que CMD ?" Style="{StaticResource H2}"/>
+                  <TextBlock Style="{StaticResource Para}" Text="CMD (« Invite de commandes ») est la fenêtre noire de Windows où l'on tape des commandes texte. Elle permet de lancer des outils de Windows qui n'ont pas toujours de bouton dans les Paramètres."/>
+                  <TextBlock Style="{StaticResource Para}" Text="CMD administrateur est la même fenêtre avec les droits administrateur : elle est nécessaire pour les commandes qui vérifient ou modifient Windows (DISM, SFC...). Windows demande alors votre accord. Une commande mal tapée en administrateur peut modifier le système : utilisez de préférence les boutons ci-dessous."/>
+                  <WrapPanel Margin="0,4,0,0">
+                    <Button x:Name="BtnCmd" Content="Ouvrir CMD"/>
+                    <Button x:Name="BtnCmdAdmin" Style="{StaticResource Accent}" Content="Ouvrir CMD administrateur"/>
+                  </WrapPanel>
+                </StackPanel>
+              </Border>
+              <TextBlock Text="Commandes utiles" Style="{StaticResource H2}" Margin="12,8,0,4"/>
+              <TextBlock Style="{StaticResource Label}" Margin="12,0,8,8" TextWrapping="Wrap" Text="« Exécuter » lance la commande ici, en administrateur, et affiche le résultat à droite. « Dans CMD » l'ouvre dans une vraie fenêtre CMD administrateur."/>
+              <StackPanel x:Name="CmdPanel" Margin="8,0,8,0"/>
+            </StackPanel>
+          </ScrollViewer>
+          <Border Grid.Column="1" Style="{StaticResource Card}" Padding="0">
+            <Grid>
+              <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+              <Border Background="#1B2130" CornerRadius="12,12,0,0" Padding="14,9">
+                <DockPanel>
+                  <Button x:Name="BtnConsoleClear" DockPanel.Dock="Right" Style="{StaticResource Small}" Margin="0" Content="Effacer"/>
+                  <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse Width="10" Height="10" Fill="#EF4444" Margin="0,0,6,0"/><Ellipse Width="10" Height="10" Fill="#FBBF24" Margin="0,0,6,0"/><Ellipse Width="10" Height="10" Fill="#5BD48A" Margin="0,0,12,0"/>
+                    <TextBlock Text="Administrateur : Invite de commandes" Foreground="#C3CAD6" FontSize="12.5"/>
+                  </StackPanel>
+                </DockPanel>
+              </Border>
+              <TextBox x:Name="TxtConsole" Grid.Row="1" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Background="#05070A" Foreground="#C7F0D2"
+                       BorderThickness="0" FontFamily="Cascadia Mono, Consolas" FontSize="12.5" Padding="14,10" Text=""/>
+              <Border Grid.Row="2" Background="#0B0E13" CornerRadius="0,0,12,12" Padding="14,7">
+                <TextBlock x:Name="TxtConsoleStatus" Foreground="#6B7590" FontFamily="Cascadia Mono, Consolas" FontSize="11.5" TextTrimming="CharacterEllipsis" Text="Prêt."/>
+              </Border>
+            </Grid>
+          </Border>
+        </Grid>
+      </TabItem>
+
       <!-- ===================== JOURNAL ===================== -->
       <TabItem Header="Journal">
         <Grid>
