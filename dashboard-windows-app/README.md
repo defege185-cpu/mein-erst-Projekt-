@@ -8,6 +8,13 @@ Elle n'utilise **pas PowerShell** : elle est écrite en C# (.NET 8, WPF) et appe
 
 **Français, English, Deutsch** : langue de Windows par défaut, boutons FR · EN · DE en haut de la fenêtre (l'application redémarre dans la langue choisie).
 
+## 🎬 Vidéo de démonstration (anglais, sous-titres, 4K)
+
+[![Dashboard PC – demo](docs/video/preview.gif)](docs/video/DashboardPC-demo-4K.mp4)
+
+**[▶ Regarder / télécharger la vidéo 4K (MP4, 77 s)](https://github.com/defege185-cpu/mein-erst-Projekt-/releases/download/dashboard-app-v2.4.0/DashboardPC-demo-4K.mp4)**
+· sous-titres anglais incrustés et aussi en piste séparée ([fichier .srt](docs/video/DashboardPC-demo-4K.en.srt)).
+
 Mêmes fonctions que la [version PowerShell](../dashboard-windows/README.md) :
 
 - **Tableau de bord graphique en direct** : score de santé sur 100, jauges processeur / mémoire / carte graphique / disque,
