@@ -468,11 +468,11 @@ public sealed class MainUi
             cat.Children.Add(dp);
             var g = new Grid { Height = 4, Margin = Th(0, 0, 0, 12) };
             int k = 0;
-            foreach (var (n, col, label) in new[] { (nOk, Green, "OK"), (nMid, Yellow, "À surveiller / conseil"), (nCrit, Red, "Critique") })
+            foreach (var (n, segCol, label) in new[] { (nOk, Green, "OK"), (nMid, Yellow, "À surveiller / conseil"), (nCrit, Red, "Critique") })
             {
                 if (n == 0) continue;
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(n, GridUnitType.Star) });
-                var seg = new Border { Background = Br(col), Margin = Th(0, 0, 3, 0), CornerRadius = new CornerRadius(2), ToolTip = $"{label} : {n}" };
+                var seg = new Border { Background = Br(segCol), Margin = Th(0, 0, 3, 0), CornerRadius = new CornerRadius(2), ToolTip = $"{label} : {n}" };
                 Grid.SetColumn(seg, k++); g.Children.Add(seg);
             }
             cat.Children.Add(g);
