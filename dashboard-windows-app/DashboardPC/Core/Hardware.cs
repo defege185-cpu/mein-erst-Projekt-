@@ -35,6 +35,19 @@ public static class Hardware
         return p == null ? null : p.Num("DiskNumber").ToString(CultureInfo.InvariantCulture);
     }
 
+    /// <summary>Température du disque par les compteurs de fiabilité associés (MSFT_PhysicalDisk → MSFT_StorageReliabilityCounter).</summary>
+    public static int? DiskTemperature(string deviceId)
+    {
+        using var s = new ManagementObjectSearcher(@"root\Microsoft\Windows\Storage", $"SELECT * FROM MSFT_PhysicalDisk WHERE DeviceId = '{deviceId}'");
+        foreach (ManagementObject d in s.Get())
+            foreach (ManagementObject rc in d.GetRelated("MSFT_StorageReliabilityCounter"))
+            {
+                var t = (int)rc.Num("Temperature");
+                if (t is > 0 and < 120) return t;
+            }
+        return null;
+    }
+
     public static Dictionary<Part, PartSummary> Summaries()
     {
         var d = new Dictionary<Part, PartSummary>();
@@ -112,7 +125,7 @@ public static class Hardware
                         ("Socket", c.Str("SocketDesignation")),
                         (L.T("Virtualisation"), c.Bool("VirtualizationFirmwareEnabled") ? L.T("activée dans le BIOS") : L.T("désactivée (ou utilisée par Windows)")),
                         (L.T("Utilisation"), $"{mon.Cpu:0} %"),
-                        (L.T("Température"), L.T("non communiquée par Windows (il faut un pilote du fabricant : AMD Ryzen Master, Intel XTU, ou le logiciel de la carte mère)")),
+                        (L.T("Température"), mon.CpuTemp is int ct ? L.F("{0} °C (source : {1})", ct, mon.Sources.GetValueOrDefault("app", "?")) : L.T("non communiquée par Windows : lancez LibreHardwareMonitor (gratuit) pour l'afficher ici")),
                     };
                     s.Add(new(L.T("Processeur"), rows));
                 }

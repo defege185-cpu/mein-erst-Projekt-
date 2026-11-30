@@ -139,7 +139,9 @@ public sealed class LiveMonitor : IDisposable
     public volatile bool Ready;
     public double Cpu, Ram, RamUsed, RamTotal, NetDown, NetUp;
     public double? Gpu;
-    public int? GpuTemp, GpuFan, BoardTemp, DiskTemp;
+    public int? GpuTemp, GpuFan, BoardTemp, DiskTemp, CpuTemp, RamTemp;
+    /// <summary>D'où vient chaque température (affiché dans les détails et le journal).</summary>
+    public readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> Sources = new();
     public long Stamp;
     private readonly Thread _thread;
     private volatile bool _stop;
@@ -214,45 +216,85 @@ public sealed class LiveMonitor : IDisposable
                 pRx = rx; pTx = tx; pT = t;
             }
             catch { }
-            // Température de la carte graphique : API de Windows (comme le Gestionnaire des tâches), sinon nvidia-smi
+            // Logiciel de capteurs (LibreHardwareMonitor / OpenHardwareMonitor) : processeur, mémoire, carte graphique, disque, carte mère
+            Dictionary<string, int>? hw = null;
+            if (n % 3 == 0) { try { hw = SensorApps.Read(out var app); if (hw != null) Sources["app"] = app; else Sources.TryRemove("app", out _); } catch { } }
+            if (hw != null || n % 3 == 0)
+            {
+                CpuTemp = hw != null && hw.TryGetValue("cpu", out var hc) ? hc : null;
+                RamTemp = hw != null && hw.TryGetValue("ram", out var hr) ? hr : null;
+            }
+
+            // Carte graphique : logiciel de capteurs, nvidia-smi, puis API de Windows (comme le Gestionnaire des tâches)
             if (n % 2 == 0)
             {
-                int? gt = null;
-                if (d3dOk) { try { var (t, f) = GpuSensors.Read(); gt = t; GpuFan = f; if (t == null && smi == null) d3dOk = false; } catch { d3dOk = false; } }
+                int? gt = null; string src = "";
+                if (hw != null && hw.TryGetValue("gpu", out var hg)) { gt = hg; src = Sources.GetValueOrDefault("app", "") ; }
                 if (gt == null && smi != null)
                 {
                     var r = Proc.Run(null, smi, "--query-gpu=temperature.gpu --format=csv,noheader,nounits", log: false, timeoutMs: 5000);
-                    if (int.TryParse(r.Lines.FirstOrDefault(l => l.Trim().Length > 0)?.Trim(), out var st)) gt = st;
+                    var first = r.Lines.Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0) ?? "";
+                    if (int.TryParse(first, out var st) && st is > 5 and < 125) { gt = st; src = "nvidia-smi"; }
+                    else Sources["gpu-error"] = $"nvidia-smi ({smi}) : code {r.Code}, « {first} »";
+                }
+                if (gt == null && d3dOk)
+                {
+                    try
+                    {
+                        var (t, f) = GpuSensors.Read(); GpuFan = f;
+                        if (t != null) { gt = t; src = "Windows (D3DKMT)"; } else Sources["gpu-error2"] = "Windows (D3DKMT) : aucune valeur";
+                    }
+                    catch (Exception ex) { d3dOk = false; Sources["gpu-error2"] = "Windows (D3DKMT) : " + ex.Message; }
                 }
                 GpuTemp = gt;
+                if (gt != null) Sources["gpu"] = src; else Sources.TryRemove("gpu", out _);
             }
-            if (thermalOk && n % 3 == 0)
+            if (n % 3 == 0)
             {
-                try
+                int? bt = null;
+                if (hw != null && hw.TryGetValue("board", out var hb)) { bt = hb; Sources["board"] = Sources.GetValueOrDefault("app", ""); }
+                else if (thermalOk)
                 {
-                    var z = Wmi.First(@"root\wmi", "SELECT CurrentTemperature FROM MSAcpi_ThermalZoneTemperature");
-                    var c = z == null ? -1 : (int)Math.Round(z.Num("CurrentTemperature") / 10 - 273.15);
-                    if (c is > 5 and < 125) BoardTemp = c; else { BoardTemp = null; thermalOk = false; }
+                    try
+                    {
+                        var z = Wmi.First(@"root\wmi", "SELECT CurrentTemperature FROM MSAcpi_ThermalZoneTemperature");
+                        var c = z == null ? -1 : (int)Math.Round(z.Num("CurrentTemperature") / 10 - 273.15);
+                        if (c is > 5 and < 125) { bt = c; Sources["board"] = "ACPI"; } else thermalOk = false;
+                    }
+                    catch { thermalOk = false; }
                 }
-                catch { BoardTemp = null; thermalOk = false; }
+                BoardTemp = bt;
             }
-            if (diskId != null && n % 10 == 0)
+            if (n % 10 == 0)
             {
-                try
+                int? dt = null;
+                if (diskId != null)
                 {
-                    var c = Wmi.First(@"root\Microsoft\Windows\Storage", $"SELECT Temperature FROM MSFT_StorageReliabilityCounter WHERE DeviceId = '{diskId}'");
-                    var t = c == null ? 0 : (int)c.Num("Temperature");
-                    DiskTemp = t is > 0 and < 120 ? t : null;
-                    if (c == null) diskId = null;
+                    // Méthode officielle : compteurs de fiabilité liés au disque (comme Get-StorageReliabilityCounter)
+                    try { dt = Hardware.DiskTemperature(diskId); if (dt != null) Sources["disk"] = "SMART"; }
+                    catch (Exception ex) { Sources["disk-error"] = ex.Message; }
                 }
-                catch { diskId = null; DiskTemp = null; }
+                if (dt == null && hw != null && hw.TryGetValue("disk", out var hd)) { dt = hd; Sources["disk"] = Sources.GetValueOrDefault("app", ""); }
+                DiskTemp = dt;
             }
             Stamp = DateTime.Now.Ticks; Ready = true; n++;
             for (int i = 0; i < 10 && !_stop; i++) Thread.Sleep(100);
         }
     }
 
-    public static string? NvidiaSmi() => new[] { Proc.Sys("nvidia-smi.exe"), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"NVIDIA Corporation\NVSMI\nvidia-smi.exe") }.FirstOrDefault(File.Exists);
+    public static string? NvidiaSmi()
+    {
+        var p = new[] { Proc.Sys("nvidia-smi.exe"), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"NVIDIA Corporation\NVSMI\nvidia-smi.exe") }.FirstOrDefault(File.Exists);
+        if (p != null) return p;
+        try
+        {
+            // Pilotes récents : nvidia-smi est rangé dans le magasin de pilotes de Windows
+            var repo = Path.Combine(Environment.SystemDirectory, @"DriverStore\FileRepository");
+            return Directory.GetDirectories(repo, "nv*").Select(d => Path.Combine(d, "nvidia-smi.exe")).Where(File.Exists)
+                .OrderByDescending(File.GetLastWriteTime).FirstOrDefault();
+        }
+        catch { return null; }
+    }
 
     public void Dispose() { _stop = true; }
 }

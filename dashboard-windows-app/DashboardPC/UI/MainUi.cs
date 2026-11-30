@@ -86,6 +86,7 @@ public sealed class MainUi
     private OpContext? _current; private bool _currentModal; private DateTime _currentStart;
     private readonly LiveMonitor _mon = new();
     private long _lastStamp;
+    private bool _tempsLogged; private int _monTicks;
     private const int Slots = 60;
     private LiveChart _chart = null!, _netChart = null!;
     private readonly CultureInfo Inv = CultureInfo.InvariantCulture;
@@ -318,6 +319,11 @@ public sealed class MainUi
         p.Children.Add(Choices(new[] { (0, L.T("Sans dégradé"), (string?)null), (1, L.T("Dégradé léger"), null), (2, L.T("Dégradé fort"), null) }, _pending.FillLevel, v => { _pending.FillLevel = v; ApplyLiveLook(); }));
         p.Children.Add(Choices(new[] { (true, L.T("Halo lumineux"), (string?)null), (false, L.T("Sans halo"), null) }, _pending.CurveGlow, v => { _pending.CurveGlow = v; ApplyLiveLook(); }));
         p.Children.Add(Choices(new[] { (false, L.T("Sans points"), (string?)null), (true, L.T("Points sur la courbe"), null) }, _pending.CurvePoints, v => { _pending.CurvePoints = v; ApplyLiveLook(); }));
+
+        Section(p, L.T("Températures du processeur et de la mémoire"), L.T("Windows ne les fournit pas. Installez et lancez LibreHardwareMonitor (gratuit, open source, en administrateur) : le Dashboard affiche alors automatiquement les températures du processeur, de la mémoire, de la carte graphique, du disque et de la carte mère."));
+        var lhmBtn = new Button { Content = L.T("Télécharger LibreHardwareMonitor"), Style = (Style)W.FindResource("Small"), HorizontalAlignment = HorizontalAlignment.Left, Margin = Th(0, 0, 0, 12) };
+        lhmBtn.Click += (_, _) => Proc.Open("https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/latest");
+        p.Children.Add(lhmBtn);
 
         Section(p, L.T("Logos des marques"), L.T("Les marques sont affichées en badges de couleur. Pour voir un vrai logo, déposez une image au nom de la marque (par exemple intel.png, nvidia.png, rog.png, samsung.png, kingston-fury.png) dans le dossier des logos, puis redémarrez l'application."));
         var openLogos = new Button { Content = L.T("Ouvrir le dossier des logos"), Style = (Style)W.FindResource("Small"), HorizontalAlignment = HorizontalAlignment.Left, Margin = Th(0, 0, 0, 12) };
@@ -966,10 +972,11 @@ public sealed class MainUi
         var gg = _gauges[Part.Gpu];
         if (m.Gpu is double g) { _chart.Push(L.T("Carte graphique"), g); SetRing(gg.Arc, g, GaugeSize, GaugeThick, UsageColor(g)); gg.Value.Text = $"{g:0} %"; }
         else gg.Value.Text = "n/d";
-        SetTemp(Part.Cpu, null, L.T("Windows ne donne pas la température du processeur sans pilote spécial du fabricant (AMD Ryzen Master, Intel XTU…)."));
-        SetTemp(Part.Ram, null, L.T("Windows ne donne pas la température de la mémoire."));
-        SetTemp(Part.Gpu, m.GpuTemp, L.T("Le pilote de la carte graphique ne communique pas sa température."));
-        SetTemp(Part.Disk, m.DiskTemp, L.T("Le disque ne communique pas sa température."));
+        var lhm = L.T("Pour l'afficher, lancez LibreHardwareMonitor (gratuit) : le Dashboard lit automatiquement ses capteurs.");
+        SetTemp(Part.Cpu, m.CpuTemp, L.T("Windows ne donne pas la température du processeur sans pilote spécial.") + "\n" + lhm);
+        SetTemp(Part.Ram, m.RamTemp, L.T("Windows ne donne pas la température de la mémoire.") + "\n" + lhm);
+        SetTemp(Part.Gpu, m.GpuTemp, L.T("Le pilote de la carte graphique ne communique pas sa température.") + "\n" + string.Join("\n", m.Sources.Where(x => x.Key.StartsWith("gpu-error")).Select(x => x.Value)) + "\n" + lhm);
+        SetTemp(Part.Disk, m.DiskTemp, L.T("Le disque ne communique pas sa température.") + "\n" + lhm);
         SetTemp(Part.Board, m.BoardTemp, L.T("La carte mère ne communique pas de température à Windows (capteur ACPI absent)."));
         var gb = _gauges[Part.Board];
         if (m.BoardTemp is int bt)
@@ -978,7 +985,17 @@ public sealed class MainUi
             SetRing(gb.Arc, bt, GaugeSize, GaugeThick, TempColor(bt, w, h)); gb.Value.Text = $"{bt} °C";
         }
         else gb.Value.Text = "n/d";
-        gb.Temp.Text = m.BoardTemp is int ? "ACPI" : "– °C"; gb.Temp.Foreground = Br("#6B7590");
+        gb.Temp.Text = m.BoardTemp is int ? m.Sources.GetValueOrDefault("board", "ACPI") switch { "LibreHardwareMonitor" => "LHM", "OpenHardwareMonitor" => "OHM", var x => x } : "– °C";
+        gb.Temp.Foreground = Br("#6B7590");
+        // une fois, après le démarrage : sources des températures dans le journal (aide au dépannage)
+        if (!_tempsLogged && ++_monTicks == 12)
+        {
+            _tempsLogged = true;
+            string T(int? v, string key) => v is int t ? $"{t} °C ({m.Sources.GetValueOrDefault(key, "?")})" : "n/d";
+            AppLog.Write(L.F("Températures : processeur {0} · mémoire {1} · carte graphique {2} · disque {3} · carte mère {4}",
+                T(m.CpuTemp, "app"), T(m.RamTemp, "app"), T(m.GpuTemp, "gpu"), T(m.DiskTemp, "disk"), T(m.BoardTemp, "board")));
+            foreach (var e in m.Sources.Where(x => x.Key.Contains("error"))) AppLog.Write("   " + e.Value);
+        }
 
         _chart.Render();
 

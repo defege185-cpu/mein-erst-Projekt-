@@ -785,5 +785,13 @@
  "Logos des marques": "Markenlogos",
  "Les marques sont affichées en badges de couleur. Pour voir un vrai logo, déposez une image au nom de la marque (par exemple intel.png, nvidia.png, rog.png, samsung.png, kingston-fury.png) dans le dossier des logos, puis redémarrez l'application.": "Marken werden als farbige Abzeichen angezeigt. Für ein echtes Logo legen Sie ein Bild mit dem Markennamen (z. B. intel.png, nvidia.png, rog.png, samsung.png, kingston-fury.png) in den Logo-Ordner und starten die App neu.",
  "Ouvrir le dossier des logos": "Logo-Ordner öffnen",
- "Marque détectée : {0}. Pour afficher un logo, déposez « {1}.png » dans le dossier des logos (menu Apparence).": "Erkannte Marke: {0}. Für ein Logo legen Sie „{1}.png“ in den Logo-Ordner (Menü Aussehen)."
+ "Marque détectée : {0}. Pour afficher un logo, déposez « {1}.png » dans le dossier des logos (menu Apparence).": "Erkannte Marke: {0}. Für ein Logo legen Sie „{1}.png“ in den Logo-Ordner (Menü Aussehen).",
+ "{0} °C (source : {1})": "{0} °C (Quelle: {1})",
+ "non communiquée par Windows : lancez LibreHardwareMonitor (gratuit) pour l'afficher ici": "von Windows nicht gemeldet: Starten Sie LibreHardwareMonitor (kostenlos), um sie hier anzuzeigen",
+ "Pour l'afficher, lancez LibreHardwareMonitor (gratuit) : le Dashboard lit automatiquement ses capteurs.": "Zum Anzeigen starten Sie LibreHardwareMonitor (kostenlos): Das Dashboard liest seine Sensoren automatisch.",
+ "Windows ne donne pas la température du processeur sans pilote spécial.": "Windows liefert die Prozessortemperatur nicht ohne speziellen Treiber.",
+ "Températures : processeur {0} · mémoire {1} · carte graphique {2} · disque {3} · carte mère {4}": "Temperaturen: Prozessor {0} · Arbeitsspeicher {1} · Grafikkarte {2} · Laufwerk {3} · Mainboard {4}",
+ "Températures du processeur et de la mémoire": "Temperaturen von Prozessor und Arbeitsspeicher",
+ "Windows ne les fournit pas. Installez et lancez LibreHardwareMonitor (gratuit, open source, en administrateur) : le Dashboard affiche alors automatiquement les températures du processeur, de la mémoire, de la carte graphique, du disque et de la carte mère.": "Windows liefert sie nicht. Installieren und starten Sie LibreHardwareMonitor (kostenlos, Open Source, als Administrator): Das Dashboard zeigt dann automatisch die Temperaturen von Prozessor, Arbeitsspeicher, Grafikkarte, Laufwerk und Mainboard an.",
+ "Télécharger LibreHardwareMonitor": "LibreHardwareMonitor herunterladen"
 }
