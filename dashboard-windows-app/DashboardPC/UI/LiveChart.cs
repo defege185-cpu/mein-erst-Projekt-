@@ -43,8 +43,8 @@ public sealed class LiveChart
     public string AllLabel { get; init; } = L.T("les trois courbes");
 
     private static readonly BrushConverter Bc = new();
-    private static Brush Br(string hex) => (Brush)Bc.ConvertFromString(hex)!;
-    private static Color Col(string hex) => (Color)ColorConverter.ConvertFromString(hex);
+    private static Brush Br(string hex) => (Brush)Bc.ConvertFromString(Look.Map(hex))!;
+    private static Color Col(string hex) => (Color)ColorConverter.ConvertFromString(Look.Map(hex));
 
     /// <param name="fmt">Affichage d'une valeur (par défaut « 12 % »).</param>
     /// <param name="autoScale">Échelle automatique (débit réseau) au lieu de 0 à 100 %.</param>
@@ -114,27 +114,6 @@ public sealed class LiveChart
     }
 
     // ------------------------------------------------------------------ dessin
-    internal static StreamGeometry Smooth(IReadOnlyList<Point> p, double h, bool close)
-    {
-        var g = new StreamGeometry();
-        using (var ctx = g.Open())
-        {
-            ctx.BeginFigure(close ? new Point(p[0].X, h) : p[0], close, close);
-            if (close) ctx.LineTo(p[0], true, false);
-            for (int i = 0; i < p.Count - 1; i++)
-            {
-                // Catmull-Rom converti en courbes de Bézier, bornées pour ne pas sortir du graphique
-                var p0 = p[Math.Max(0, i - 1)]; var p1 = p[i]; var p2 = p[i + 1]; var p3 = p[Math.Min(p.Count - 1, i + 2)];
-                var c1 = new Point(p1.X + (p2.X - p0.X) / 6, Math.Clamp(p1.Y + (p2.Y - p0.Y) / 6, 0, h));
-                var c2 = new Point(p2.X - (p3.X - p1.X) / 6, Math.Clamp(p2.Y - (p3.Y - p1.Y) / 6, 0, h));
-                ctx.BezierTo(c1, c2, p2, true, true);
-            }
-            if (close) { ctx.LineTo(new Point(p[^1].X, h), true, false); }
-        }
-        g.Freeze();
-        return g;
-    }
-
     public void Render()
     {
         double w = _cv.ActualWidth, h = _cv.ActualHeight;
@@ -171,18 +150,18 @@ public sealed class LiveChart
             var pts = s.Data.Select((v, i) => new Point(x0 + i * step, Y(v))).ToList();
             var c = Col(s.Color);
             bool single = _selected != null;
-            var fill = new Path
+            if (Look.A.CurveFill) _cv.Children.Add(new Path
             {
-                Data = Smooth(pts, h, true), IsHitTestVisible = false,
+                Data = Look.Curve(pts, h, true), IsHitTestVisible = false,
                 Fill = new LinearGradientBrush(Color.FromArgb((byte)(single ? 110 : 55), c.R, c.G, c.B), Color.FromArgb(0, c.R, c.G, c.B), 90),
-            };
+            });
             var line = new Path
             {
-                Data = Smooth(pts, h, false), Stroke = new SolidColorBrush(c), StrokeThickness = single ? 2.6 : 2,
+                Data = Look.Curve(pts, h, false), Stroke = new SolidColorBrush(c), StrokeThickness = Look.A.CurveThick + (single ? 0.5 : 0),
                 StrokeLineJoin = PenLineJoin.Round, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, IsHitTestVisible = false,
-                Effect = new DropShadowEffect { Color = c, BlurRadius = 10, ShadowDepth = 0, Opacity = 0.55 },
+                Effect = Look.A.CurveGlow ? new DropShadowEffect { Color = c, BlurRadius = 10, ShadowDepth = 0, Opacity = 0.55 } : null,
             };
-            _cv.Children.Add(fill); _cv.Children.Add(line);
+            _cv.Children.Add(line);
             var last = pts[^1];
             var halo = new Ellipse { Width = 16, Height = 16, Fill = new SolidColorBrush(Color.FromArgb(60, c.R, c.G, c.B)), IsHitTestVisible = false };
             var dot = new Ellipse { Width = 8, Height = 8, Fill = Br("#0E1116"), Stroke = new SolidColorBrush(c), StrokeThickness = 2.5, IsHitTestVisible = false };

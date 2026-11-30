@@ -22,6 +22,7 @@ public static class Program
         string? Arg(string name) { var i = Array.IndexOf(args, name); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; }
         AppLog.Init(Arg("--data"));
         L.Init(Arg("--selftest") != null ? "fr" : (Arg("--lang") ?? SavedLanguage()));
+        UI.Look.Init(Arg("--selftest") != null ? null : SavedSettings()?.Look);
 
         var selftest = Arg("--selftest");
         if (selftest != null) return SelfTest(selftest);
@@ -59,17 +60,19 @@ public static class Program
         }
     }
 
-    /// <summary>Langue choisie dans l'application (parametres.json), sinon celle de Windows.</summary>
-    private static string? SavedLanguage()
+    private static UI.Settings? SavedSettings()
     {
         try
         {
             var f = Path.Combine(AppLog.DataPath, "parametres.json");
-            if (File.Exists(f)) return JsonSerializer.Deserialize<UI.Settings>(File.ReadAllText(f))?.Lang;
+            if (File.Exists(f)) return JsonSerializer.Deserialize<UI.Settings>(File.ReadAllText(f));
         }
         catch { }
         return null;
     }
+
+    /// <summary>Langue choisie dans l'application (parametres.json), sinon celle de Windows.</summary>
+    private static string? SavedLanguage() => SavedSettings()?.Lang;
 
     /// <summary>Tests automatiques (sans fenêtre) : catalogue, score, lecture de winget, analyse complète, réparation sans risque.</summary>
     private static int SelfTest(string outFile)

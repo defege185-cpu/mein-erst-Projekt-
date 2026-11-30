@@ -19,6 +19,9 @@ Mêmes fonctions que la [version PowerShell](../dashboard-windows/README.md) :
   une seule courbe (Processeur, Mémoire, Carte graphique, Réception, Envoi) avec sa moyenne, son minimum et son maximum.
 - **Évolution du score de santé** : courbe avec zones bon / moyen / faible, chiffres clés (score, évolution, moyenne,
   meilleur / pire) ; un clic sur un point affiche le détail de cette analyse (problèmes trouvés).
+- **⚙ Apparence** : 5 thèmes (Sombre, Bleu nuit, Graphite, Noir profond, Clair), 6 couleurs d'accent, transparence
+  « verre » de Windows 11 (Mica ou Acrylique) avec opacité réglable, épaisseur et forme des barres, épaisseur des anneaux,
+  style des courbes (lissées, droites, en escalier), épaisseur, dégradé et halo.
 - **Analyse automatique** (au démarrage puis toutes les heures, en lecture seule) de 22 points de Windows et
   **réparations avec confirmation** : la fenêtre affiche les actions exactes et attend « Oui » (« Non » par défaut),
   point de restauration créé avant, boîte à outils de 12 réparations.

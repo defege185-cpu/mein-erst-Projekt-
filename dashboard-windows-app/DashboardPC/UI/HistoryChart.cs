@@ -24,8 +24,8 @@ public sealed class HistoryChart
     private int _selected = -1, _hover = -1;
 
     private static readonly BrushConverter Bc = new();
-    private static Brush Br(string hex) => (Brush)Bc.ConvertFromString(hex)!;
-    private static Color Col(string hex) => (Color)ColorConverter.ConvertFromString(hex);
+    private static Brush Br(string hex) => (Brush)Bc.ConvertFromString(Look.Map(hex))!;
+    private static Color Col(string hex) => (Color)ColorConverter.ConvertFromString(Look.Map(hex));
     private static string ScoreColor(int s) => s >= 85 ? "#5BD48A" : s >= 60 ? "#FBBF24" : "#F87171";
     private static string ScoreLabel(int s) => s >= 85 ? L.T("Bon état") : s >= 60 ? L.T("À surveiller") : L.T("Problèmes importants");
 
@@ -156,15 +156,15 @@ public sealed class HistoryChart
         var accent = Col("#7FB0FF");
         if (pts.Count >= 2)
         {
-            _cv.Children.Add(new Path
+            if (Look.A.CurveFill) _cv.Children.Add(new Path
             {
-                Data = LiveChart.Smooth(pts, h, true), IsHitTestVisible = false,
+                Data = Look.Curve(pts, h, true), IsHitTestVisible = false,
                 Fill = new LinearGradientBrush(Color.FromArgb(70, accent.R, accent.G, accent.B), Color.FromArgb(0, accent.R, accent.G, accent.B), 90),
             });
             _cv.Children.Add(new Path
             {
-                Data = LiveChart.Smooth(pts, h, false), Stroke = new SolidColorBrush(accent), StrokeThickness = 2.2, IsHitTestVisible = false,
-                StrokeLineJoin = PenLineJoin.Round, Effect = new DropShadowEffect { Color = accent, BlurRadius = 10, ShadowDepth = 0, Opacity = 0.5 },
+                Data = Look.Curve(pts, h, false), Stroke = new SolidColorBrush(accent), StrokeThickness = Look.A.CurveThick, IsHitTestVisible = false,
+                StrokeLineJoin = PenLineJoin.Round, Effect = Look.A.CurveGlow ? new DropShadowEffect { Color = accent, BlurRadius = 10, ShadowDepth = 0, Opacity = 0.5 } : null,
             });
         }
         bool labels = _h.Count <= 12;

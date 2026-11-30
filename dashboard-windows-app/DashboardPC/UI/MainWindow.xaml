@@ -68,11 +68,13 @@
       </Setter>
     </Style>
     <Style x:Key="Accent" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Foreground" Value="White"/>
       <Setter Property="Background" Value="#2F6FED"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="Padding" Value="20,10"/>
     </Style>
     <Style x:Key="Danger" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Foreground" Value="White"/>
       <Setter Property="Background" Value="#C2410C"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="Padding" Value="20,10"/>
@@ -164,6 +166,7 @@
     <Border Grid.Row="0" Padding="24,16,24,6">
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button x:Name="BtnLook" Style="{StaticResource Small}" Margin="0,0,10,0" VerticalAlignment="Center" Padding="12,6" Content="⚙  Apparence" ToolTip="Couleurs, transparence, barres et courbes"/>
           <StackPanel x:Name="LangChips" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0"/>
           <Border x:Name="HeadBadge" VerticalAlignment="Center" Background="#161A22" BorderBrush="#242B39" BorderThickness="1" CornerRadius="12" Padding="16,8,16,10" Margin="0,0,12,0" Width="240">
             <StackPanel>
@@ -212,7 +215,7 @@
               <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                 <Grid Width="168" Height="168" VerticalAlignment="Center">
-                  <Ellipse Style="{StaticResource Track}" StrokeThickness="8"/>
+                  <Ellipse x:Name="TrackScore" Style="{StaticResource Track}" StrokeThickness="8"/>
                   <Path x:Name="ArcScore" StrokeThickness="8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Stroke="#3A4356"/>
                   <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                     <TextBlock x:Name="TxtScore" Text="--" FontSize="46" FontWeight="Bold" HorizontalAlignment="Center"/>
@@ -559,6 +562,35 @@
         <TextBlock x:Name="TxtTask" Style="{StaticResource Label}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="Prêt."/>
       </DockPanel>
     </Border>
+
+    <!-- Panneau Apparence (contenu créé par le code) -->
+    <Grid x:Name="LookLayer" Grid.RowSpan="3" Visibility="Collapsed">
+      <Border x:Name="LookDim" Background="#99000000"/>
+      <Border HorizontalAlignment="Right" Width="420" Background="#161A22" BorderBrush="#242B39" BorderThickness="1,0,0,0">
+        <Grid>
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+          <DockPanel Margin="22,18,18,8">
+            <Button x:Name="BtnLookClose" DockPanel.Dock="Right" Style="{StaticResource Small}" Margin="0" Content="✕" ToolTip="Fermer"/>
+            <StackPanel>
+              <TextBlock Text="Apparence" FontSize="20" FontWeight="Bold"/>
+              <TextBlock Text="Couleurs, transparence, barres et courbes" Style="{StaticResource Label}"/>
+            </StackPanel>
+          </DockPanel>
+          <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="LookPanel" Margin="22,6,22,12"/>
+          </ScrollViewer>
+          <Border Grid.Row="2" BorderBrush="#242B39" BorderThickness="0,1,0,0" Padding="22,12">
+            <StackPanel>
+              <TextBlock x:Name="TxtLookNote" Style="{StaticResource Label}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+              <WrapPanel>
+                <Button x:Name="BtnLookApply" Style="{StaticResource Accent}" Content="Appliquer les couleurs"/>
+                <Button x:Name="BtnLookReset" Content="Par défaut"/>
+              </WrapPanel>
+            </StackPanel>
+          </Border>
+        </Grid>
+      </Border>
+    </Grid>
 
     <!-- Écran d'attente (réparations et installations) -->
     <Grid x:Name="Overlay" Grid.RowSpan="3" Background="#E00E1116" Visibility="Collapsed">
