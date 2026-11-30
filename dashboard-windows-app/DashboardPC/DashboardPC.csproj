@@ -9,7 +9,7 @@
     <LangVersion>latest</LangVersion>
     <RootNamespace>DashboardPC</RootNamespace>
     <AssemblyName>DashboardPC</AssemblyName>
-    <Version>1.7.0</Version>
+    <Version>1.8.0</Version>
     <Product>Dashboard PC</Product>
     <Description>Tableau de bord, diagnostic et réparation de Windows 11</Description>
     <Copyright>Licence MIT</Copyright>

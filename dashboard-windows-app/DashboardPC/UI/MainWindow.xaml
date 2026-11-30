@@ -464,6 +464,13 @@
               </Border>
               <TextBlock Text="Commandes utiles" Style="{StaticResource H2}" Margin="12,8,0,4"/>
               <TextBlock Style="{StaticResource Label}" Margin="12,0,8,8" TextWrapping="Wrap" Text="« Exécuter » lance la commande ici, en administrateur, et affiche le résultat à droite. « Dans CMD » l'ouvre dans une vraie fenêtre CMD administrateur."/>
+              <Border Margin="8,0,8,10" Background="#0A0C10" BorderBrush="#2A3242" BorderThickness="1" CornerRadius="8" Padding="10,2">
+                <DockPanel>
+                  <TextBlock Text="🔍" VerticalAlignment="Center" Foreground="#6B7590" Margin="0,0,8,0"/>
+                  <TextBox x:Name="TxtCmdSearch" Background="Transparent" BorderThickness="0" Foreground="#E6E9EF" CaretBrush="#E6E9EF" FontSize="13" Padding="0,6" VerticalContentAlignment="Center"
+                           ToolTip="Rechercher une commande (nom, description, commande)"/>
+                </DockPanel>
+              </Border>
               <StackPanel x:Name="CmdPanel" Margin="8,0,8,0"/>
             </StackPanel>
           </ScrollViewer>

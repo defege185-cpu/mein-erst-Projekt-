@@ -934,52 +934,77 @@ public sealed class MainUi
         box.ScrollToEnd();
     }
 
+    private CmdDef[] _commands = [];
+
     private void BuildTerminal()
     {
-        var panel = C<StackPanel>("CmdPanel");
         ConsoleWrite("Microsoft Windows [" + Environment.OSVersion.Version + "]");
         ConsoleWrite(L.T("Les commandes lancées depuis la liste s'affichent ici."));
         ConsoleWrite("");
-        foreach (var c in Commands.All())
-        {
-            var card = Card();
-            var sp = new StackPanel();
-            var head = new WrapPanel();
-            var t = Text(c.Title, "#E6E9EF", 14, true, Th(0, 0, 10, 0)); t.VerticalAlignment = VerticalAlignment.Center;
-            head.Children.Add(t);
-            head.Children.Add(Badge("⏱ " + c.Duration, "#97A1B3", "#1B2130"));
-            if (!c.Gui) head.Children.Add(Badge(L.T("administrateur"), "#FBBF24", "#33290F"));
-            if (c.Warning != null) head.Children.Add(Badge(L.T("modifie Windows"), "#F87171", "#3A1618"));
-            sp.Children.Add(head);
-            var code = new Border
-            {
-                Background = Br("#05070A"), CornerRadius = new CornerRadius(6), Padding = Th(10, 6, 10, 6), Margin = Th(0, 8, 0, 6),
-                Child = new TextBlock { Text = "> " + c.Cmd, FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = 12.5, Foreground = Br("#C7F0D2"), TextWrapping = TextWrapping.Wrap },
-            };
-            sp.Children.Add(code);
-            sp.Children.Add(Text(c.What, "#AEB6C6", 12.5));
-            if (c.Warning != null) sp.Children.Add(Text("⚠ " + c.Warning, "#FBBF24", 12, false, Th(0, 4, 0, 0)));
-            var btns = new WrapPanel { Margin = Th(0, 6, 0, 0) };
-            var run = new Button { Content = c.Gui ? L.T("Ouvrir") : L.T("Exécuter"), Style = (Style)W.FindResource("Small") };
-            run.Background = Br("#2F6FED");
-            run.Click += (_, _) => _ = RunCommand(c);
-            btns.Children.Add(run);
-            if (!c.Gui)
-            {
-                var inCmd = new Button { Content = L.T("Dans CMD"), Style = (Style)W.FindResource("Small"), ToolTip = L.T("Ouvrir une fenêtre CMD administrateur qui lance cette commande") };
-                inCmd.Click += (_, _) => { try { Commands.OpenCmdAdmin(c.Cmd); AppLog.Write("CMD : " + c.Cmd); } catch (Exception ex) { Info(ex.Message, MessageBoxImage.Warning); } };
-                btns.Children.Add(inCmd);
-            }
-            var copy = new Button { Content = L.T("Copier"), Style = (Style)W.FindResource("Small"), ToolTip = L.T("Copier la commande dans le presse-papiers") };
-            copy.Click += (_, _) => { try { Clipboard.SetText(c.Cmd); } catch { } };
-            btns.Children.Add(copy);
-            sp.Children.Add(btns);
-            card.Child = sp;
-            panel.Children.Add(card);
-        }
+        _commands = Commands.All();
+        var search = C<TextBox>("TxtCmdSearch");
+        search.TextChanged += (_, _) => FillCommands(search.Text);
+        FillCommands("");
         C<Button>("BtnCmd").Click += (_, _) => { try { Commands.OpenCmd(); } catch (Exception ex) { Info(ex.Message, MessageBoxImage.Warning); } };
         C<Button>("BtnCmdAdmin").Click += (_, _) => { try { Commands.OpenCmdAdmin(); } catch (Exception ex) { Info(ex.Message, MessageBoxImage.Warning); } };
         C<Button>("BtnConsoleClear").Click += (_, _) => C<TextBox>("TxtConsole").Clear();
+    }
+
+    /// <summary>Affiche les commandes par catégorie, filtrées par la recherche.</summary>
+    private void FillCommands(string filter)
+    {
+        var panel = C<StackPanel>("CmdPanel");
+        panel.Children.Clear();
+        filter = filter.Trim();
+        bool Match(CmdDef c) => filter == "" || c.Title.Contains(filter, StringComparison.CurrentCultureIgnoreCase)
+            || c.Cmd.Contains(filter, StringComparison.OrdinalIgnoreCase) || c.What.Contains(filter, StringComparison.CurrentCultureIgnoreCase);
+        int shown = 0;
+        foreach (var cat in Commands.Categories)
+        {
+            var items = _commands.Where(c => c.Cat == cat && Match(c)).ToList();
+            if (items.Count == 0) continue;
+            panel.Children.Add(Text(cat, "#7FB0FF", 13, true, Th(4, shown == 0 ? 2 : 14, 0, 6)));
+            foreach (var c in items) { panel.Children.Add(CommandCard(c)); shown++; }
+        }
+        if (shown == 0) panel.Children.Add(Text(L.T("Aucune commande ne correspond à la recherche."), "#97A1B3", 12.5, false, Th(4, 4, 0, 0)));
+    }
+
+    private Border CommandCard(CmdDef c)
+    {
+        var card = Card();
+        var sp = new StackPanel();
+        var head = new WrapPanel();
+        var t = Text(c.Title, "#E6E9EF", 14, true, Th(0, 0, 10, 0)); t.VerticalAlignment = VerticalAlignment.Center;
+        head.Children.Add(t);
+        head.Children.Add(Badge("⏱ " + c.Duration, "#97A1B3", "#1B2130"));
+        if (!c.Gui && c.Admin) head.Children.Add(Badge(L.T("administrateur"), "#FBBF24", "#33290F"));
+        if (c.Warning != null) head.Children.Add(Badge(L.T("modifie Windows"), "#F87171", "#3A1618"));
+        else if (!c.Gui) head.Children.Add(Badge(L.T("sans risque"), "#5BD48A", "#14301F"));
+        sp.Children.Add(head);
+        sp.Children.Add(new Border
+        {
+            Background = Br("#05070A"), CornerRadius = new CornerRadius(6), Padding = Th(10, 6, 10, 6), Margin = Th(0, 8, 0, 6),
+            Child = new TextBlock { Text = "> " + c.Cmd, FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = 12.5, Foreground = Br("#C7F0D2"), TextWrapping = TextWrapping.Wrap },
+        });
+        sp.Children.Add(Text(c.What, "#AEB6C6", 12.5));
+        if (c.Warning != null) sp.Children.Add(Text("⚠ " + c.Warning, "#FBBF24", 12, false, Th(0, 4, 0, 0)));
+        var btns = new WrapPanel { Margin = Th(0, 6, 0, 0) };
+        var run = new Button { Content = c.Gui ? L.T("Ouvrir") : L.T("Exécuter"), Style = (Style)W.FindResource("Small"), Background = Br("#2F6FED") };
+        run.Click += (_, _) => _ = RunCommand(c);
+        btns.Children.Add(run);
+        if (!c.Gui)
+        {
+            var full = System.IO.Path.GetFileNameWithoutExtension(c.Exe) + (c.Args != "" ? " " + c.Args : "");
+            var inCmd = new Button { Content = L.T("Dans CMD"), Style = (Style)W.FindResource("Small"), ToolTip = L.T("Ouvrir une fenêtre CMD administrateur qui lance cette commande") };
+            inCmd.Click += (_, _) => { try { Commands.OpenCmdAdmin(full); AppLog.Write("CMD : " + full); } catch (Exception ex) { Info(ex.Message, MessageBoxImage.Warning); } };
+            btns.Children.Add(inCmd);
+        }
+        var copy = new Button { Content = L.T("Copier"), Style = (Style)W.FindResource("Small"), ToolTip = L.T("Copier la commande dans le presse-papiers") };
+        copy.Click += (_, _) => { try { Clipboard.SetText(c.Cmd); } catch { } };
+        btns.Children.Add(copy);
+        sp.Children.Add(btns);
+        card.Child = sp;
+        return card;
     }
 
     private async Task RunCommand(CmdDef c)
@@ -1008,6 +1033,7 @@ public sealed class MainUi
         if (res == null) { ConsoleWrite(err == L.T("déjà en cours") ? L.T("Une commande est déjà en cours.") : L.T("ERREUR : ") + err); return; }
         ConsoleWrite("");
         status.Text = L.F("Terminé à {0:HH:mm:ss} · code de sortie {1}", DateTime.Now, res.Code);
+        if (c.PostOpen != null && File.Exists(c.PostOpen)) { ConsoleWrite(L.T("Ouverture du rapport : ") + c.PostOpen); Proc.Open(c.PostOpen); ConsoleWrite(""); }
     }
 
     // ------------------------------------------------------------------ rapport
