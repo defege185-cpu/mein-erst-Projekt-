@@ -945,5 +945,21 @@
  "Dossier où les logiciels gardent leurs réglages (AppData\\Roaming).": "Ordner, in dem Programme ihre Einstellungen speichern (AppData\\Roaming).",
  "Terminal": "Terminal",
  "Ouvrir PowerShell administrateur": "PowerShell als Administrator öffnen",
- "Ouvrir la fenêtre Exécuter (Win+R)": "Fenster „Ausführen“ öffnen (Win+R)"
+ "Ouvrir la fenêtre Exécuter (Win+R)": "Fenster „Ausführen“ öffnen (Win+R)",
+ "non communiquée par Windows : lancez HWiNFO ou LibreHardwareMonitor (gratuits) pour l'afficher ici": "von Windows nicht gemeldet: Starten Sie HWiNFO oder LibreHardwareMonitor (kostenlos), um sie hier anzuzeigen",
+ "Pour l'afficher, lancez HWiNFO ou LibreHardwareMonitor (gratuits) : le Dashboard lit automatiquement leurs capteurs.": "Zum Anzeigen starten Sie HWiNFO oder LibreHardwareMonitor (kostenlos): Das Dashboard liest deren Sensoren automatisch.",
+ "Afficher la température du processeur et de la mémoire": "Temperatur von Prozessor und Arbeitsspeicher anzeigen",
+ "Pourquoi « – °C » ?": "Warum „– °C“?",
+ "Windows ne donne pas la température du processeur ni de la mémoire : il faut un pilote spécial que seuls certains logiciels de capteurs installent. Le Dashboard lit automatiquement les valeurs que ces logiciels partagent. Choisissez l'un des deux (gratuits) :": "Windows liefert weder die Prozessor- noch die Arbeitsspeichertemperatur: Dafür ist ein spezieller Treiber nötig, den nur bestimmte Sensorprogramme installieren. Das Dashboard liest die von diesen Programmen geteilten Werte automatisch. Wählen Sie eines der beiden (kostenlos):",
+ "Téléchargez et installez HWiNFO (version gratuite).": "Laden Sie HWiNFO (kostenlose Version) herunter und installieren Sie es.",
+ "Lancez-le en mode « Capteurs seulement » (Sensors-only).": "Starten Sie es im Modus „Nur Sensoren“ (Sensors-only).",
+ "Dans ses réglages (Settings), cochez « Shared Memory Support », puis validez.": "Aktivieren Sie in den Einstellungen (Settings) „Shared Memory Support“ und bestätigen Sie.",
+ "Laissez HWiNFO ouvert (il peut être réduit près de l'horloge) : les degrés apparaissent ici en quelques secondes.": "Lassen Sie HWiNFO geöffnet (es kann neben der Uhr minimiert werden): Die Grad erscheinen hier nach wenigen Sekunden.",
+ "Télécharger HWiNFO": "HWiNFO herunterladen",
+ "Téléchargez LibreHardwareMonitor (gratuit, open source) et décompressez-le.": "Laden Sie LibreHardwareMonitor (kostenlos, Open Source) herunter und entpacken Sie es.",
+ "Lancez LibreHardwareMonitor.exe en administrateur (clic droit → Exécuter en tant qu'administrateur).": "Starten Sie LibreHardwareMonitor.exe als Administrator (Rechtsklick → Als Administrator ausführen).",
+ "Dans le menu Options, activez « Remote Web Server » (et « Run On Windows Startup » pour qu'il démarre avec Windows).": "Aktivieren Sie im Menü Options „Remote Web Server“ (und „Run On Windows Startup“, damit es mit Windows startet).",
+ "Laissez-le ouvert : les degrés apparaissent ici en quelques secondes.": "Lassen Sie es geöffnet: Die Grad erscheinen hier nach wenigen Sekunden.",
+ "La température de la mémoire n'existe que si vos barrettes ont un capteur (c'est le cas de la plupart des barrettes DDR5).": "Die Arbeitsspeichertemperatur gibt es nur, wenn Ihre Module einen Sensor haben (bei den meisten DDR5-Modulen der Fall).",
+ "Cliquez pour savoir comment afficher cette température.": "Klicken Sie, um zu erfahren, wie diese Temperatur angezeigt wird."
 }

@@ -972,7 +972,7 @@ public sealed class MainUi
         var gg = _gauges[Part.Gpu];
         if (m.Gpu is double g) { _chart.Push(L.T("Carte graphique"), g); SetRing(gg.Arc, g, GaugeSize, GaugeThick, UsageColor(g)); gg.Value.Text = $"{g:0} %"; }
         else gg.Value.Text = "n/d";
-        var lhm = L.T("Pour l'afficher, lancez LibreHardwareMonitor (gratuit) : le Dashboard lit automatiquement ses capteurs.");
+        var lhm = L.T("Pour l'afficher, lancez HWiNFO ou LibreHardwareMonitor (gratuits) : le Dashboard lit automatiquement leurs capteurs.");
         SetTemp(Part.Cpu, m.CpuTemp, L.T("Windows ne donne pas la température du processeur sans pilote spécial.") + "\n" + lhm);
         SetTemp(Part.Ram, m.RamTemp, L.T("Windows ne donne pas la température de la mémoire.") + "\n" + lhm);
         SetTemp(Part.Gpu, m.GpuTemp, L.T("Le pilote de la carte graphique ne communique pas sa température.") + "\n" + string.Join("\n", m.Sources.Where(x => x.Key.StartsWith("gpu-error")).Select(x => x.Value)) + "\n" + lhm);
@@ -1027,6 +1027,8 @@ public sealed class MainUi
             var val = new TextBlock { Text = "--", FontSize = 22, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, Foreground = Br("#E6E9EF") };
             var temp = new TextBlock { Text = "– °C", FontSize = 12.5, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, Foreground = Br("#6B7590"), Margin = Th(0, -1, 0, 0) };
             center.Children.Add(val); center.Children.Add(temp);
+            // « – °C » cliquable : assistant pour obtenir la température
+            temp.MouseLeftButtonUp += (_, e) => { if (temp.Text.StartsWith("–")) { e.Handled = true; ShowTempHelp(); } };
             ring.Children.Add(center);
             sp.Children.Add(ring);
             TextBlock Line(string text, string color, double size, bool bold = false, double top = 2)
@@ -1106,16 +1108,69 @@ public sealed class MainUi
         };
     }
 
+    /// <summary>Assistant : comment afficher la température du processeur et de la mémoire.</summary>
+    private void ShowTempHelp()
+    {
+        if (_tempHelp != null) { _tempHelp.Activate(); return; }
+        var win = new Window
+        {
+            Title = L.T("Afficher la température du processeur et de la mémoire"), Owner = W, Width = 620, SizeToContent = SizeToContent.Height,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Br("#0E1116"), Foreground = Br("#E6E9EF"), FontFamily = new FontFamily("Segoe UI"), Icon = W.Icon, ResizeMode = ResizeMode.NoResize,
+        };
+        foreach (var key in W.Resources.Keys) win.Resources[key] = W.Resources[key];
+        var sp = new StackPanel { Margin = Th(24, 20, 24, 20) };
+        sp.Children.Add(Text(L.T("Pourquoi « – °C » ?"), "#E6E9EF", 18, true, Th(0, 0, 0, 8)));
+        sp.Children.Add(Text(L.T("Windows ne donne pas la température du processeur ni de la mémoire : il faut un pilote spécial que seuls certains logiciels de capteurs installent. Le Dashboard lit automatiquement les valeurs que ces logiciels partagent. Choisissez l'un des deux (gratuits) :"), "#C3CAD6", 13, false, Th(0, 0, 0, 14)));
+        Border Option(string title, string[] steps, string url, string button)
+        {
+            var card = Card();
+            var c = new StackPanel();
+            c.Children.Add(Text(title, "#E6E9EF", 14.5, true, Th(0, 0, 0, 6)));
+            int i = 1;
+            foreach (var st in steps) c.Children.Add(Text($"{i++}. {st}", "#AEB6C6", 12.5, false, Th(0, 2, 0, 2)));
+            var b = new Button { Content = button, Style = (Style)W.FindResource("Accent"), HorizontalAlignment = HorizontalAlignment.Left, Margin = Th(0, 10, 0, 0) };
+            b.Click += (_, _) => Proc.Open(url);
+            c.Children.Add(b);
+            card.Child = c;
+            return card;
+        }
+        sp.Children.Add(Option("HWiNFO", [
+            L.T("Téléchargez et installez HWiNFO (version gratuite)."),
+            L.T("Lancez-le en mode « Capteurs seulement » (Sensors-only)."),
+            L.T("Dans ses réglages (Settings), cochez « Shared Memory Support », puis validez."),
+            L.T("Laissez HWiNFO ouvert (il peut être réduit près de l'horloge) : les degrés apparaissent ici en quelques secondes.")],
+            "https://www.hwinfo.com/download/", L.T("Télécharger HWiNFO")));
+        sp.Children.Add(Option("LibreHardwareMonitor", [
+            L.T("Téléchargez LibreHardwareMonitor (gratuit, open source) et décompressez-le."),
+            L.T("Lancez LibreHardwareMonitor.exe en administrateur (clic droit → Exécuter en tant qu'administrateur)."),
+            L.T("Dans le menu Options, activez « Remote Web Server » (et « Run On Windows Startup » pour qu'il démarre avec Windows)."),
+            L.T("Laissez-le ouvert : les degrés apparaissent ici en quelques secondes.")],
+            "https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/latest", L.T("Télécharger LibreHardwareMonitor")));
+        sp.Children.Add(Text(L.T("La température de la mémoire n'existe que si vos barrettes ont un capteur (c'est le cas de la plupart des barrettes DDR5)."), "#97A1B3", 12, false, Th(0, 4, 0, 12)));
+        var close = new Button { Content = L.T("Fermer"), HorizontalAlignment = HorizontalAlignment.Right };
+        close.Click += (_, _) => win.Close();
+        sp.Children.Add(close);
+        win.Content = sp;
+        _tempHelp = win;
+        win.Closed += (_, _) => _tempHelp = null;
+        win.Show();
+    }
+    private Window? _tempHelp;
+
     private void SetTemp(Part part, int? temp, string why)
     {
         var t = _gauges[part].Temp;
         if (temp is int v)
         {
             var (w, h) = TempLimits(part);
-            t.Text = $"{v} °C"; t.Foreground = Br(TempColor(v, w, h));
+            t.Text = $"{v} °C"; t.Foreground = Br(TempColor(v, w, h)); t.Cursor = null;
             t.ToolTip = L.F("{0} : tiède à partir de {1} °C, chaud à partir de {2} °C.", (v >= h ? L.T("Chaud") : v >= w ? L.T("Tiède") : L.T("Froid")), w, h);
         }
-        else { t.Text = "– °C"; t.Foreground = Br("#6B7590"); t.ToolTip = why; }
+        else
+        {
+            t.Text = "– °C"; t.Foreground = Br("#6B7590"); t.Cursor = System.Windows.Input.Cursors.Hand;
+            t.ToolTip = why + "\n\n" + L.T("Cliquez pour savoir comment afficher cette température.");
+        }
     }
 
     private readonly Dictionary<Part, Window> _detailWindows = new();

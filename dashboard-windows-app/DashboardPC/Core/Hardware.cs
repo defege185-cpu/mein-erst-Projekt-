@@ -125,7 +125,7 @@ public static class Hardware
                         ("Socket", c.Str("SocketDesignation")),
                         (L.T("Virtualisation"), c.Bool("VirtualizationFirmwareEnabled") ? L.T("activée dans le BIOS") : L.T("désactivée (ou utilisée par Windows)")),
                         (L.T("Utilisation"), $"{mon.Cpu:0} %"),
-                        (L.T("Température"), mon.CpuTemp is int ct ? L.F("{0} °C (source : {1})", ct, mon.Sources.GetValueOrDefault("app", "?")) : L.T("non communiquée par Windows : lancez LibreHardwareMonitor (gratuit) pour l'afficher ici")),
+                        (L.T("Température"), mon.CpuTemp is int ct ? L.F("{0} °C (source : {1})", ct, mon.Sources.GetValueOrDefault("app", "?")) : L.T("non communiquée par Windows : lancez HWiNFO ou LibreHardwareMonitor (gratuits) pour l'afficher ici")),
                     };
                     s.Add(new(L.T("Processeur"), rows));
                 }
@@ -143,7 +143,7 @@ public static class Hardware
                     (L.T("Mémoire engagée"), L.F("{0} sur {1}", Fmt.Size(m.ullTotalPageFile - m.ullAvailPageFile), Fmt.Size(m.ullTotalPageFile))),
                     (L.T("Emplacements"), arr == null ? "?" : L.F("{0} utilisé(s) sur {1}", mods.Count, arr.Num("MemoryDevices"))),
                     (L.T("Maximum de la carte mère"), arr == null || arr.Num("MaxCapacityEx") <= 0 ? "?" : Fmt.Size(arr.Num("MaxCapacityEx") * 1024)),
-                    (L.T("Température"), L.T("non communiquée par Windows")),
+                    (L.T("Température"), mon.RamTemp is int rt ? L.F("{0} °C (source : {1})", rt, mon.Sources.GetValueOrDefault("app", "?")) : L.T("non communiquée par Windows : lancez HWiNFO ou LibreHardwareMonitor (gratuits) pour l'afficher ici")),
                 }));
                 foreach (var x in mods)
                 {
