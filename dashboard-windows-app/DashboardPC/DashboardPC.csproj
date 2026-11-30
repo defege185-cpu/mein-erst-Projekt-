@@ -9,7 +9,7 @@
     <LangVersion>latest</LangVersion>
     <RootNamespace>DashboardPC</RootNamespace>
     <AssemblyName>DashboardPC</AssemblyName>
-    <Version>1.4.0</Version>
+    <Version>1.5.0</Version>
     <Product>Dashboard PC</Product>
     <Description>Tableau de bord, diagnostic et réparation de Windows 11</Description>
     <Copyright>Licence MIT</Copyright>
@@ -25,11 +25,13 @@
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <DebugType>none</DebugType>
-    <SatelliteResourceLanguages>fr</SatelliteResourceLanguages>
+    <SatelliteResourceLanguages>fr;en;de</SatelliteResourceLanguages>
     <InvariantGlobalization>false</InvariantGlobalization>
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="UI\MainWindow.xaml" LogicalName="MainWindow.xaml" />
+    <EmbeddedResource Include="Lang\en.json" LogicalName="Lang.en.json" />
+    <EmbeddedResource Include="Lang\de.json" LogicalName="Lang.de.json" />
     <Resource Include="Assets\app.ico" />
   </ItemGroup>
   <ItemGroup>

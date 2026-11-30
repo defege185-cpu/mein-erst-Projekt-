@@ -36,8 +36,8 @@ public static class Hardware
     {
         var d = new Dictionary<Part, PartSummary>();
         var cpu = Q("SELECT Name, NumberOfCores, NumberOfLogicalProcessors, MaxClockSpeed FROM Win32_Processor").FirstOrDefault();
-        d[Part.Cpu] = cpu == null ? new("Processeur", "") :
-            new(Clean(cpu.Str("Name")), $"{cpu.Num("NumberOfCores")} cœurs / {cpu.Num("NumberOfLogicalProcessors")} threads · {Ghz(cpu.Num("MaxClockSpeed"))}");
+        d[Part.Cpu] = cpu == null ? new(L.T("Processeur"), "") :
+            new(Clean(cpu.Str("Name")), L.F("{0} cœurs / {1} threads · {2}", cpu.Num("NumberOfCores"), cpu.Num("NumberOfLogicalProcessors"), Ghz(cpu.Num("MaxClockSpeed"))));
 
         var mods = Q("SELECT Capacity, Speed, ConfiguredClockSpeed, SMBIOSMemoryType FROM Win32_PhysicalMemory");
         var total = mods.Sum(m => m.Num("Capacity"));
@@ -45,22 +45,22 @@ public static class Hardware
         if (speed == 0) speed = mods.Select(m => m.Num("Speed")).DefaultIfEmpty(0).Max();
         var type = MemType((int)mods.Select(m => m.Num("SMBIOSMemoryType")).DefaultIfEmpty(0).Max());
         d[Part.Ram] = new($"{Fmt.Size(total > 0 ? total : Native.Memory().ullTotalPhys)} {type}".Trim(),
-            $"{mods.Count} barrette(s){(speed > 0 ? $" · {speed:0} MT/s" : "")}");
+            L.F("{0} barrette(s){1}", mods.Count, (speed > 0 ? L.F(" · {0:0} MT/s", speed) : "")));
 
         var gpus = Q("SELECT Name, DriverVersion FROM Win32_VideoController").Where(g => !System.Text.RegularExpressions.Regex.IsMatch(g.Str("Name"), "Basic Display|Remote|Mirror|Virtual|Indirect")).ToList();
         var gpu = gpus.OrderByDescending(g => GpuMemory(g.Str("Name"))).FirstOrDefault();
-        d[Part.Gpu] = gpu == null ? new("Carte graphique", "") :
-            new(Clean(gpu.Str("Name")), (GpuMemory(gpu.Str("Name")) is var vram and > 0 ? Fmt.Size(vram) + " · " : "") + "pilote " + gpu.Str("DriverVersion"));
+        d[Part.Gpu] = gpu == null ? new(L.T("Carte graphique"), "") :
+            new(Clean(gpu.Str("Name")), (GpuMemory(gpu.Str("Name")) is var vram and > 0 ? Fmt.Size(vram) + " · " : "") + L.T("pilote ") + gpu.Str("DriverVersion"));
 
         var id = SystemDiskId();
         var disk = Q("SELECT DeviceId, FriendlyName, MediaType, BusType, Size FROM MSFT_PhysicalDisk", @"root\Microsoft\Windows\Storage")
             .FirstOrDefault(x => x.Str("DeviceId") == id);
-        d[Part.Disk] = disk == null ? new("Disque Windows", "") :
+        d[Part.Disk] = disk == null ? new(L.T("Disque Windows"), "") :
             new(Clean(disk.Str("FriendlyName")), string.Join(" · ", new[] { Fmt.Size(disk.Num("Size")), Media((int)disk.Num("MediaType")), Bus((int)disk.Num("BusType")) }.Where(s => s != "")));
 
         var bb = Q("SELECT Manufacturer, Product FROM Win32_BaseBoard").FirstOrDefault();
         var bios = Q("SELECT SMBIOSBIOSVersion FROM Win32_BIOS").FirstOrDefault();
-        d[Part.Board] = bb == null ? new("Carte mère", "") :
+        d[Part.Board] = bb == null ? new(L.T("Carte mère"), "") :
             new(Clean($"{bb.Str("Manufacturer")} {bb.Str("Product")}"), bios == null ? "" : "BIOS " + Clean(bios.Str("SMBIOSBIOSVersion")));
         return d;
     }
@@ -98,16 +98,16 @@ public static class Hardware
                 {
                     var rows = new List<(string, string)>
                     {
-                        ("Modèle", Clean(c.Str("Name"))), ("Fabricant", c.Str("Manufacturer")),
-                        ("Cœurs / threads", $"{c.Num("NumberOfCores")} / {c.Num("NumberOfLogicalProcessors")}"),
-                        ("Fréquence de base", Ghz(c.Num("MaxClockSpeed"))), ("Fréquence actuelle", Ghz(c.Num("CurrentClockSpeed"))),
-                        ("Cache L2", Fmt.Size(c.Num("L2CacheSize") * 1024)), ("Cache L3", Fmt.Size(c.Num("L3CacheSize") * 1024)),
+                        (L.T("Modèle"), Clean(c.Str("Name"))), (L.T("Fabricant"), c.Str("Manufacturer")),
+                        (L.T("Cœurs / threads"), $"{c.Num("NumberOfCores")} / {c.Num("NumberOfLogicalProcessors")}"),
+                        (L.T("Fréquence de base"), Ghz(c.Num("MaxClockSpeed"))), (L.T("Fréquence actuelle"), Ghz(c.Num("CurrentClockSpeed"))),
+                        (L.T("Cache L2"), Fmt.Size(c.Num("L2CacheSize") * 1024)), (L.T("Cache L3"), Fmt.Size(c.Num("L3CacheSize") * 1024)),
                         ("Socket", c.Str("SocketDesignation")),
-                        ("Virtualisation", c.Bool("VirtualizationFirmwareEnabled") ? "activée dans le BIOS" : "désactivée (ou utilisée par Windows)"),
-                        ("Utilisation", $"{mon.Cpu:0} %"),
-                        ("Température", "non communiquée par Windows (il faut un pilote du fabricant : AMD Ryzen Master, Intel XTU, ou le logiciel de la carte mère)"),
+                        (L.T("Virtualisation"), c.Bool("VirtualizationFirmwareEnabled") ? L.T("activée dans le BIOS") : L.T("désactivée (ou utilisée par Windows)")),
+                        (L.T("Utilisation"), $"{mon.Cpu:0} %"),
+                        (L.T("Température"), L.T("non communiquée par Windows (il faut un pilote du fabricant : AMD Ryzen Master, Intel XTU, ou le logiciel de la carte mère)")),
                     };
-                    s.Add(new("Processeur", rows));
+                    s.Add(new(L.T("Processeur"), rows));
                 }
                 break;
 
@@ -116,27 +116,27 @@ public static class Hardware
                 var m = Native.Memory();
                 var arr = Q("SELECT MemoryDevices, MaxCapacityEx FROM Win32_PhysicalMemoryArray").FirstOrDefault();
                 var mods = Q("SELECT * FROM Win32_PhysicalMemory");
-                s.Add(new("Mémoire vive", new()
+                s.Add(new(L.T("Mémoire vive"), new()
                 {
-                    ("Installée", Fmt.Size(mods.Sum(x => x.Num("Capacity")))), ("Utilisable par Windows", Fmt.Size(m.ullTotalPhys)),
-                    ("Utilisée", $"{Fmt.Size(m.ullTotalPhys - m.ullAvailPhys)} ({m.dwMemoryLoad} %)"), ("Disponible", Fmt.Size(m.ullAvailPhys)),
-                    ("Mémoire engagée", $"{Fmt.Size(m.ullTotalPageFile - m.ullAvailPageFile)} sur {Fmt.Size(m.ullTotalPageFile)}"),
-                    ("Emplacements", arr == null ? "?" : $"{mods.Count} utilisé(s) sur {arr.Num("MemoryDevices")}"),
-                    ("Maximum de la carte mère", arr == null || arr.Num("MaxCapacityEx") <= 0 ? "?" : Fmt.Size(arr.Num("MaxCapacityEx") * 1024)),
-                    ("Température", "non communiquée par Windows"),
+                    (L.T("Installée"), Fmt.Size(mods.Sum(x => x.Num("Capacity")))), (L.T("Utilisable par Windows"), Fmt.Size(m.ullTotalPhys)),
+                    (L.T("Utilisée"), $"{Fmt.Size(m.ullTotalPhys - m.ullAvailPhys)} ({m.dwMemoryLoad} %)"), (L.T("Disponible"), Fmt.Size(m.ullAvailPhys)),
+                    (L.T("Mémoire engagée"), L.F("{0} sur {1}", Fmt.Size(m.ullTotalPageFile - m.ullAvailPageFile), Fmt.Size(m.ullTotalPageFile))),
+                    (L.T("Emplacements"), arr == null ? "?" : L.F("{0} utilisé(s) sur {1}", mods.Count, arr.Num("MemoryDevices"))),
+                    (L.T("Maximum de la carte mère"), arr == null || arr.Num("MaxCapacityEx") <= 0 ? "?" : Fmt.Size(arr.Num("MaxCapacityEx") * 1024)),
+                    (L.T("Température"), L.T("non communiquée par Windows")),
                 }));
                 foreach (var x in mods)
                 {
                     var conf = x.Num("ConfiguredClockSpeed"); var max = x.Num("Speed");
-                    s.Add(new("Barrette " + x.Str("DeviceLocator"), new()
+                    s.Add(new(L.T("Barrette ") + x.Str("DeviceLocator"), new()
                     {
-                        ("Capacité", Fmt.Size(x.Num("Capacity"))), ("Type", MemType((int)x.Num("SMBIOSMemoryType"))),
-                        ("Vitesse actuelle", conf > 0 ? $"{conf:0} MT/s" : "?"), ("Vitesse maximale", max > 0 ? $"{max:0} MT/s" : "?"),
-                        ("Fabricant", Clean(x.Str("Manufacturer"))), ("Référence", Clean(x.Str("PartNumber"))),
+                        (L.T("Capacité"), Fmt.Size(x.Num("Capacity"))), (L.T("Type"), MemType((int)x.Num("SMBIOSMemoryType"))),
+                        (L.T("Vitesse actuelle"), conf > 0 ? $"{conf:0} MT/s" : "?"), (L.T("Vitesse maximale"), max > 0 ? $"{max:0} MT/s" : "?"),
+                        (L.T("Fabricant"), Clean(x.Str("Manufacturer"))), (L.T("Référence"), Clean(x.Str("PartNumber"))),
                     }));
                 }
                 if (mods.Any(x => x.Num("ConfiguredClockSpeed") > 0 && x.Num("Speed") > x.Num("ConfiguredClockSpeed") * 1.1))
-                    s.Add(new("Conseil", [("Vitesse", "La mémoire tourne moins vite qu'elle ne le peut : activez le profil XMP / EXPO dans le BIOS.")]));
+                    s.Add(new(L.T("Conseil"), [(L.T("Vitesse"), L.T("La mémoire tourne moins vite qu'elle ne le peut : activez le profil XMP / EXPO dans le BIOS."))]));
                 break;
             }
 
@@ -148,19 +148,19 @@ public static class Hardware
                     try { drvDate = ManagementDateTimeConverter.ToDateTime(g.Str("DriverDate")); } catch { }
                     var rows = new List<(string, string)>
                     {
-                        ("Modèle", name), ("Fabricant", g.Str("AdapterCompatibility")),
-                        ("Mémoire vidéo", GpuMemory(g.Str("Name")) is var v and > 0 ? Fmt.Size(v) : "?"),
-                        ("Pilote", g.Str("DriverVersion") + (drvDate != null ? $" du {drvDate:dd/MM/yyyy}" : "")),
-                        ("Affichage", g.Num("CurrentHorizontalResolution") > 0 ? $"{g.Num("CurrentHorizontalResolution")} × {g.Num("CurrentVerticalResolution")} à {g.Num("CurrentRefreshRate")} Hz" : "—"),
+                        (L.T("Modèle"), name), (L.T("Fabricant"), g.Str("AdapterCompatibility")),
+                        (L.T("Mémoire vidéo"), GpuMemory(g.Str("Name")) is var v and > 0 ? Fmt.Size(v) : "?"),
+                        (L.T("Pilote"), g.Str("DriverVersion") + (drvDate != null ? L.F(" du {0:dd/MM/yyyy}", drvDate) : "")),
+                        (L.T("Affichage"), g.Num("CurrentHorizontalResolution") > 0 ? L.F("{0} × {1} à {2} Hz", g.Num("CurrentHorizontalResolution"), g.Num("CurrentVerticalResolution"), g.Num("CurrentRefreshRate")) : "—"),
                     };
                     s.Add(new(name, rows));
                 }
                 if (s.Count > 0)
                 {
                     var live = s[0].Rows;
-                    live.Add(("Utilisation (moteur 3D)", mon.Gpu is double u ? $"{u:0} %" : "n/d"));
-                    live.Add(("Température", mon.GpuTemp is int t ? $"{t} °C" : "non communiquée par le pilote"));
-                    if (mon.GpuFan is int f && f > 0) live.Add(("Ventilateur", $"{f} tr/min"));
+                    live.Add((L.T("Utilisation (moteur 3D)"), mon.Gpu is double u ? $"{u:0} %" : "n/d"));
+                    live.Add((L.T("Température"), mon.GpuTemp is int t ? $"{t} °C" : L.T("non communiquée par le pilote")));
+                    if (mon.GpuFan is int f && f > 0) live.Add((L.T("Ventilateur"), L.F("{0} tr/min", f)));
                 }
                 var smi = LiveMonitor.NvidiaSmi();
                 if (smi != null)
@@ -168,10 +168,10 @@ public static class Hardware
                     var r = Proc.Run(null, smi, "--query-gpu=power.draw,power.limit,memory.used,memory.total,fan.speed,clocks.gr,clocks.max.gr --format=csv,noheader,nounits", log: false, timeoutMs: 8000);
                     var p = r.Lines.FirstOrDefault(l => l.Contains(','))?.Split(',').Select(x => x.Trim()).ToArray();
                     if (p is { Length: >= 7 })
-                        s.Add(new("NVIDIA (nvidia-smi)", new()
+                        s.Add(new(L.T("NVIDIA (nvidia-smi)"), new()
                         {
-                            ("Consommation", $"{p[0]} W sur {p[1]} W"), ("Mémoire vidéo utilisée", $"{p[2]} Mo sur {p[3]} Mo"),
-                            ("Ventilateur", $"{p[4]} %"), ("Fréquence", $"{p[5]} MHz (max {p[6]} MHz)"),
+                            (L.T("Consommation"), L.F("{0} W sur {1} W", p[0], p[1])), (L.T("Mémoire vidéo utilisée"), L.F("{0} Mo sur {1} Mo", p[2], p[3])),
+                            (L.T("Ventilateur"), $"{p[4]} %"), (L.T("Fréquence"), L.F("{0} MHz (max {1} MHz)", p[5], p[6])),
                         }));
                 }
                 break;
@@ -184,23 +184,23 @@ public static class Hardware
                 {
                     var rows = new List<(string, string)>
                     {
-                        ("Taille", Fmt.Size(d.Num("Size"))),
-                        ("Type", string.Join(" · ", new[] { Media((int)d.Num("MediaType")), Bus((int)d.Num("BusType")) }.Where(x => x != ""))),
-                        ("État", (int)d.Num("HealthStatus") switch { 0 => "bon état", 1 => "avertissement", 2 => "défaillant", _ => "inconnu" }),
-                        ("Micrologiciel", d.Str("FirmwareVersion")),
+                        (L.T("Taille"), Fmt.Size(d.Num("Size"))),
+                        (L.T("Type"), string.Join(" · ", new[] { Media((int)d.Num("MediaType")), Bus((int)d.Num("BusType")) }.Where(x => x != ""))),
+                        (L.T("État"), (int)d.Num("HealthStatus") switch { 0 => L.T("bon état"), 1 => L.T("avertissement"), 2 => L.T("défaillant"), _ => L.T("inconnu") }),
+                        (L.T("Micrologiciel"), d.Str("FirmwareVersion")),
                     };
                     if (rel.TryGetValue(d.Str("DeviceId"), out var c))
                     {
-                        if (c.Num("Temperature") > 0) rows.Add(("Température", $"{c.Num("Temperature"):0} °C (max relevé {c.Num("TemperatureMax"):0} °C)"));
-                        if (c.Num("Wear") > 0) rows.Add(("Usure", $"{c.Num("Wear"):0} %"));
-                        if (c.Num("PowerOnHours") > 0) rows.Add(("Heures de fonctionnement", $"{c.Num("PowerOnHours"):0} h"));
-                        rows.Add(("Erreurs de lecture non corrigées", $"{c.Num("ReadErrorsUncorrected"):0}"));
+                        if (c.Num("Temperature") > 0) rows.Add((L.T("Température"), L.F("{0:0} °C (max relevé {1:0} °C)", c.Num("Temperature"), c.Num("TemperatureMax"))));
+                        if (c.Num("Wear") > 0) rows.Add((L.T("Usure"), $"{c.Num("Wear"):0} %"));
+                        if (c.Num("PowerOnHours") > 0) rows.Add((L.T("Heures de fonctionnement"), $"{c.Num("PowerOnHours"):0} h"));
+                        rows.Add((L.T("Erreurs de lecture non corrigées"), $"{c.Num("ReadErrorsUncorrected"):0}"));
                     }
-                    s.Add(new($"Disque {d.Str("DeviceId")} : {Clean(d.Str("FriendlyName"))}", rows));
+                    s.Add(new(L.F("Disque {0} : {1}", d.Str("DeviceId"), Clean(d.Str("FriendlyName"))), rows));
                 }
                 var vols = DriveInfo.GetDrives().Where(v => v.IsReady && v.DriveType == DriveType.Fixed)
-                    .Select(v => (v.Name.TrimEnd('\\') + " " + v.VolumeLabel, $"{Fmt.Size(v.AvailableFreeSpace)} libres sur {Fmt.Size(v.TotalSize)} ({v.DriveFormat})")).ToList();
-                s.Add(new("Lecteurs", vols));
+                    .Select(v => (v.Name.TrimEnd('\\') + " " + v.VolumeLabel, L.F("{0} libres sur {1} ({2})", Fmt.Size(v.AvailableFreeSpace), Fmt.Size(v.TotalSize), v.DriveFormat))).ToList();
+                s.Add(new(L.T("Lecteurs"), vols));
                 break;
             }
 
@@ -214,18 +214,18 @@ public static class Hardware
                 object? sb = null;
                 try { using var k = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\SecureBoot\State"); sb = k?.GetValue("UEFISecureBootEnabled"); } catch { }
                 var tpm = Q("SELECT SpecVersion, IsEnabled_InitialValue FROM Win32_Tpm", @"root\cimv2\Security\MicrosoftTpm").FirstOrDefault();
-                s.Add(new("Carte mère", new()
+                s.Add(new(L.T("Carte mère"), new()
                 {
-                    ("Fabricant", Clean(bb?.Str("Manufacturer") ?? "")), ("Modèle", Clean(bb?.Str("Product") ?? "")), ("Révision", Clean(bb?.Str("Version") ?? "")),
-                    ("Ordinateur", cs == null ? "" : Clean($"{cs.Str("Manufacturer")} {cs.Str("Model")}")),
-                    ("Température", mon.BoardTemp is int t ? $"{t} °C (capteur ACPI)" : "non communiquée par le BIOS"),
+                    (L.T("Fabricant"), Clean(bb?.Str("Manufacturer") ?? "")), (L.T("Modèle"), Clean(bb?.Str("Product") ?? "")), (L.T("Révision"), Clean(bb?.Str("Version") ?? "")),
+                    (L.T("Ordinateur"), cs == null ? "" : Clean($"{cs.Str("Manufacturer")} {cs.Str("Model")}")),
+                    (L.T("Température"), mon.BoardTemp is int t ? L.F("{0} °C (capteur ACPI)", t) : L.T("non communiquée par le BIOS")),
                 }));
-                s.Add(new("BIOS / UEFI", new()
+                s.Add(new(L.T("BIOS / UEFI"), new()
                 {
-                    ("Fabricant", Clean(bios?.Str("Manufacturer") ?? "")), ("Version", Clean(bios?.Str("SMBIOSBIOSVersion") ?? "")),
-                    ("Date", biosDate is DateTime dt ? dt.ToString("dd/MM/yyyy") : "?"),
-                    ("Démarrage sécurisé (Secure Boot)", sb is int v ? (v == 1 ? "activé" : "désactivé") : "non disponible (BIOS ancien mode)"),
-                    ("Puce TPM", tpm == null ? "non détectée" : "version " + tpm.Str("SpecVersion").Split(',')[0].Trim()),
+                    (L.T("Fabricant"), Clean(bios?.Str("Manufacturer") ?? "")), ("Version", Clean(bios?.Str("SMBIOSBIOSVersion") ?? "")),
+                    (L.T("Date"), biosDate is DateTime dt ? dt.ToString("dd/MM/yyyy") : "?"),
+                    (L.T("Démarrage sécurisé (Secure Boot)"), sb is int v ? (v == 1 ? L.T("activé") : L.T("désactivé")) : L.T("non disponible (BIOS ancien mode)")),
+                    (L.T("Puce TPM"), tpm == null ? L.T("non détectée") : "version " + tpm.Str("SpecVersion").Split(',')[0].Trim()),
                 }));
                 break;
             }

@@ -40,7 +40,7 @@ public sealed class LiveChart
     private readonly bool _auto;
     private readonly double _minScale;
     private double _scale = 100;
-    public string AllLabel { get; init; } = "les trois courbes";
+    public string AllLabel { get; init; } = L.T("les trois courbes");
 
     private static readonly BrushConverter Bc = new();
     private static Brush Br(string hex) => (Brush)Bc.ConvertFromString(hex)!;
@@ -60,7 +60,7 @@ public sealed class LiveChart
             Padding = new Thickness(10, 7, 10, 7), Child = _tipBody, Visibility = Visibility.Collapsed, IsHitTestVisible = false,
             Effect = new DropShadowEffect { BlurRadius = 14, ShadowDepth = 2, Opacity = 0.5, Color = Colors.Black },
         };
-        _allChip = Chip("Tout", null);
+        _allChip = Chip(L.T("Tout"), null);
         _chips.Children.Add(_allChip);
         _cv.SizeChanged += (_, _) => Render();
         _cv.MouseMove += (_, e) => { _hoverX = e.GetPosition(_cv).X; Render(); };
@@ -93,7 +93,7 @@ public sealed class LiveChart
         var b = new Border
         {
             Child = sp, CornerRadius = new CornerRadius(14), Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(6, 0, 0, 0),
-            BorderThickness = new Thickness(1), Cursor = Cursors.Hand, ToolTip = s == null ? "Afficher " + AllLabel : $"Afficher seulement la courbe « {text} »",
+            BorderThickness = new Thickness(1), Cursor = Cursors.Hand, ToolTip = s == null ? L.T("Afficher ") + AllLabel : L.F("Afficher seulement la courbe « {0} »", text),
         };
         b.MouseLeftButtonUp += (_, e) => { Select(s); e.Handled = true; };
         return b;
@@ -196,7 +196,7 @@ public sealed class LiveChart
         if (_selected is { } one && one.Data.Count > 0)
         {
             _stats.Inlines.Add(new System.Windows.Documents.Run(one.Name + "   ") { Foreground = Br(one.Color), FontWeight = FontWeights.SemiBold });
-            _stats.Inlines.Add(new System.Windows.Documents.Run($"actuel {_fmt(one.Data[^1])}   ·   moyenne {_fmt(one.Data.Average())}   ·   minimum {_fmt(one.Data.Min())}   ·   maximum {_fmt(one.Data.Max())}"));
+            _stats.Inlines.Add(new System.Windows.Documents.Run(L.F("actuel {0}   ·   moyenne {1}   ·   minimum {2}   ·   maximum {3}", _fmt(one.Data[^1]), _fmt(one.Data.Average()), _fmt(one.Data.Min()), _fmt(one.Data.Max()))));
         }
         else
         {
@@ -205,7 +205,7 @@ public sealed class LiveChart
                 _stats.Inlines.Add(new System.Windows.Documents.Run("● ") { Foreground = Br(s.Color) });
                 _stats.Inlines.Add(new System.Windows.Documents.Run($"{s.Name} {_fmt(s.Data[^1])}     "));
             }
-            _stats.Inlines.Add(new System.Windows.Documents.Run("· cliquez sur un bouton pour une courbe seule") { Foreground = Br("#6B7590") });
+            _stats.Inlines.Add(new System.Windows.Documents.Run(L.T("· cliquez sur un bouton pour une courbe seule")) { Foreground = Br("#6B7590") });
         }
 
         // survol : ligne verticale et valeurs à cet instant
@@ -228,7 +228,7 @@ public sealed class LiveChart
                 _cursor.X1 = _cursor.X2 = sx; _cursor.Y1 = 0; _cursor.Y2 = h; _cursor.Visibility = Visibility.Visible;
                 _cv.Children.Add(_cursor);
                 _tipBody.Children.Clear();
-                _tipBody.Children.Add(new TextBlock { Text = age == 0 ? "maintenant" : $"il y a {age} s", FontSize = 11, Foreground = Br("#97A1B3"), Margin = new Thickness(0, 0, 0, 4) });
+                _tipBody.Children.Add(new TextBlock { Text = age == 0 ? L.T("maintenant") : L.F("il y a {0} s", age), FontSize = 11, Foreground = Br("#97A1B3"), Margin = new Thickness(0, 0, 0, 4) });
                 foreach (var r in rows)
                 {
                     var tb = new TextBlock { FontSize = 12.5, Foreground = Br("#E6E9EF") };

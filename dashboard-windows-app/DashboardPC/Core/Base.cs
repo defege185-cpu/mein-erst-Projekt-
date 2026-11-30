@@ -75,13 +75,15 @@ public static class AppLog
 
 public static class Fmt
 {
-    public static readonly CultureInfo Fr = CultureInfo.GetCultureInfo("fr-FR");
+    /// <summary>Culture de la langue choisie (nombres, dates).</summary>
+    public static CultureInfo Fr => L.Culture;
+    private static string U(string fr) => L.Code == "fr" ? fr : fr switch { "To" => "TB", "Go" => "GB", "Mo" => "MB", _ => "KB" };
     public static string Size(double bytes)
     {
-        if (bytes >= 1L << 40) return string.Format(Fr, "{0:0.0} To", bytes / (1L << 40));
-        if (bytes >= 1L << 30) return string.Format(Fr, "{0:0.0} Go", bytes / (1L << 30));
-        if (bytes >= 1L << 20) return string.Format(Fr, "{0:0} Mo", bytes / (1L << 20));
-        return string.Format(Fr, "{0:0} Ko", bytes / 1024);
+        if (bytes >= 1L << 40) return string.Format(Fr, "{0:0.0} " + U("To"), bytes / (1L << 40));
+        if (bytes >= 1L << 30) return string.Format(Fr, "{0:0.0} " + U("Go"), bytes / (1L << 30));
+        if (bytes >= 1L << 20) return string.Format(Fr, "{0:0} " + U("Mo"), bytes / (1L << 20));
+        return string.Format(Fr, "{0:0} " + U("Ko"), bytes / 1024);
     }
     public static string Rate(double bytesPerSec)
     {
@@ -92,7 +94,7 @@ public static class Fmt
     }
     public static string Label(Level l) => l switch
     {
-        Level.Crit => "Critique", Level.Warn => "À surveiller", Level.Info => "Conseil", Level.Ok => "OK", _ => "Non vérifiable"
+        Level.Crit => L.T("Critique"), Level.Warn => L.T("À surveiller"), Level.Info => L.T("Conseil"), Level.Ok => "OK", _ => L.T("Non vérifiable")
     };
 }
 
@@ -153,22 +155,22 @@ public static class Proc
             p.OutputDataReceived += (_, e) => Handle(e.Data);
             p.ErrorDataReceived += (_, e) => Handle(e.Data);
             p.BeginOutputReadLine(); p.BeginErrorReadLine();
-            if (!p.WaitForExit(timeoutMs)) { try { p.Kill(true); } catch { } return new RunResult(-2, lines, "délai dépassé"); }
+            if (!p.WaitForExit(timeoutMs)) { try { p.Kill(true); } catch { } return new RunResult(-2, lines, L.T("délai dépassé")); }
             p.WaitForExit();
-            if (log) ctx?.Out("  code de sortie : " + p.ExitCode);
+            if (log) ctx?.Out(L.T("  code de sortie : ") + p.ExitCode);
             return new RunResult(p.ExitCode, lines, last);
         }
         catch (Exception ex)
         {
-            ctx?.Out("  ERREUR : " + ex.Message);
+            ctx?.Out(L.T("  ERREUR : ") + ex.Message);
             return new RunResult(-1, lines, ex.Message);
         }
     }
 
     public static void Open(string target)
     {
-        try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); AppLog.Write("Ouverture : " + target); }
-        catch { AppLog.Write("Impossible d'ouvrir : " + target); }
+        try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); AppLog.Write(L.T("Ouverture : ") + target); }
+        catch { AppLog.Write(L.T("Impossible d'ouvrir : ") + target); }
     }
 }
 

@@ -12,6 +12,7 @@ public static class Program
     /// <summary>
     /// DashboardPC.exe                       : ouvre l'application
     /// DashboardPC.exe --data DOSSIER        : dossier du journal et des réglages (tests)
+    /// DashboardPC.exe --lang fr|en|de       : langue de l'interface
     /// DashboardPC.exe --capture DOSSIER     : tests : analyse, une capture par onglet, puis fermeture
     /// DashboardPC.exe --selftest FICHIER    : tests : vérifications automatiques sans fenêtre, résultat dans FICHIER
     /// </summary>
@@ -20,15 +21,21 @@ public static class Program
     {
         string? Arg(string name) { var i = Array.IndexOf(args, name); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; }
         AppLog.Init(Arg("--data"));
+        L.Init(Arg("--selftest") != null ? "fr" : (Arg("--lang") ?? SavedLanguage()));
 
         var selftest = Arg("--selftest");
         if (selftest != null) return SelfTest(selftest);
 
         var capture = Arg("--capture");
         using var single = new Mutex(true, @"Global\DashboardPC.App", out var first);
+        if (!first && args.Contains("--restart"))
+        {
+            // changement de langue : attendre que l'ancienne fenêtre soit fermée
+            try { first = single.WaitOne(TimeSpan.FromSeconds(15)); } catch (AbandonedMutexException) { first = true; }
+        }
         if (!first && capture == null)
         {
-            MessageBox.Show("Le Dashboard PC est déjà ouvert.", "Dashboard PC", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(L.T("Le Dashboard PC est déjà ouvert."), "Dashboard PC", MessageBoxButton.OK, MessageBoxImage.Information);
             return 0;
         }
 
@@ -36,7 +43,7 @@ public static class Program
         app.DispatcherUnhandledException += (_, e) =>
         {
             AppLog.Write("Erreur inattendue : " + e.Exception);
-            MessageBox.Show("Erreur inattendue :\n" + e.Exception.Message + "\n\nJournal : " + Path.Combine(AppLog.DataPath, "journal.log"), "Dashboard PC", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(L.T("Erreur inattendue :") + "\n" + e.Exception.Message + "\n\n" + L.T("Journal : ") + Path.Combine(AppLog.DataPath, "journal.log"), "Dashboard PC", MessageBoxButton.OK, MessageBoxImage.Error);
             e.Handled = true;
         };
         try
@@ -47,9 +54,21 @@ public static class Program
         catch (Exception ex)
         {
             AppLog.Write("Erreur au démarrage : " + ex);
-            MessageBox.Show("Erreur au démarrage :\n" + ex.Message, "Dashboard PC", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(L.T("Erreur au démarrage :") + "\n" + ex.Message, "Dashboard PC", MessageBoxButton.OK, MessageBoxImage.Error);
             return 1;
         }
+    }
+
+    /// <summary>Langue choisie dans l'application (parametres.json), sinon celle de Windows.</summary>
+    private static string? SavedLanguage()
+    {
+        try
+        {
+            var f = Path.Combine(AppLog.DataPath, "parametres.json");
+            if (File.Exists(f)) return JsonSerializer.Deserialize<UI.Settings>(File.ReadAllText(f))?.Lang;
+        }
+        catch { }
+        return null;
     }
 
     /// <summary>Tests automatiques (sans fenêtre) : catalogue, score, lecture de winget, analyse complète, réparation sans risque.</summary>
@@ -91,6 +110,7 @@ public static class Program
             return r != null && r.Count == 2 && r[0].Id == "Mozilla.Firefox" && r[1].Available == "24.08" && r[0].Source == "winget"
                 && Updates.ParseWingetTable(["Aucune mise à jour disponible."]) == null;
         });
+        Check("Traductions anglaise et allemande intégrées", () => L.Load("en").Count > 500 && L.Load("de").Count > 500);
         Check("Tailles lisibles", () => Fmt.Size(1536L << 20) == "1,5 Go" && Fmt.Size(10L << 20) == "10 Mo");
 
         var sw = Stopwatch.StartNew();

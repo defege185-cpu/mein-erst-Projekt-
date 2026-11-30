@@ -6,6 +6,8 @@ Vraie application Windows : un programme **`DashboardPC.exe`** avec son icône, 
 (menu Démarrer, Bureau, désinstallation dans Paramètres > Applications) et une version **portable** en un seul fichier.
 Elle n'utilise **pas PowerShell** : elle est écrite en C# (.NET 8, WPF) et appelle directement les API et outils officiels de Windows.
 
+**Français, English, Deutsch** : langue de Windows par défaut, boutons FR · EN · DE en haut de la fenêtre (l'application redémarre dans la langue choisie).
+
 Mêmes fonctions que la [version PowerShell](../dashboard-windows/README.md) :
 
 - **Tableau de bord graphique en direct** : score de santé sur 100, jauges processeur / mémoire / carte graphique / disque,

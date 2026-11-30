@@ -27,7 +27,7 @@ public sealed class HistoryChart
     private static Brush Br(string hex) => (Brush)Bc.ConvertFromString(hex)!;
     private static Color Col(string hex) => (Color)ColorConverter.ConvertFromString(hex);
     private static string ScoreColor(int s) => s >= 85 ? "#5BD48A" : s >= 60 ? "#FBBF24" : "#F87171";
-    private static string ScoreLabel(int s) => s >= 85 ? "Bon état" : s >= 60 ? "À surveiller" : "Problèmes importants";
+    private static string ScoreLabel(int s) => s >= 85 ? L.T("Bon état") : s >= 60 ? L.T("À surveiller") : L.T("Problèmes importants");
 
     public HistoryChart(Canvas cv, Canvas axis, UniformGrid stats, Border detail, TextBlock first, TextBlock last)
     {
@@ -68,24 +68,24 @@ public sealed class HistoryChart
             sp.Children.Add(v);
             _stats.Children.Add(sp);
         }
-        if (_h.Count == 0) { Stat("Score actuel", "--", "#97A1B3"); return; }
+        if (_h.Count == 0) { Stat(L.T("Score actuel"), "--", "#97A1B3"); return; }
         var cur = _h[^1].Score;
-        Stat("Score actuel", cur.ToString(), ScoreColor(cur), "/ 100");
+        Stat(L.T("Score actuel"), cur.ToString(), ScoreColor(cur), "/ 100");
         if (_h.Count > 1)
         {
             var d = cur - _h[^2].Score;
-            Stat("Depuis la dernière", d > 0 ? $"▲ +{d}" : d < 0 ? $"▼ {d}" : "= 0", d > 0 ? "#5BD48A" : d < 0 ? "#F87171" : "#97A1B3");
+            Stat(L.T("Depuis la dernière"), d > 0 ? $"▲ +{d}" : d < 0 ? $"▼ {d}" : "= 0", d > 0 ? "#5BD48A" : d < 0 ? "#F87171" : "#97A1B3");
         }
-        else Stat("Depuis la dernière", "—", "#97A1B3");
+        else Stat(L.T("Depuis la dernière"), "—", "#97A1B3");
         var avg = (int)Math.Round(_h.Average(x => x.Score));
-        Stat("Moyenne", avg.ToString(), ScoreColor(avg), $"{_h.Count} analyse(s)");
-        Stat("Meilleur / pire", $"{_h.Max(x => x.Score)} / {_h.Min(x => x.Score)}", "#E6E9EF");
+        Stat(L.T("Moyenne"), avg.ToString(), ScoreColor(avg), L.F("{0} analyse(s)", _h.Count));
+        Stat(L.T("Meilleur / pire"), $"{_h.Max(x => x.Score)} / {_h.Min(x => x.Score)}", "#E6E9EF");
     }
 
     // ------------------------------------------------------------------ détail d'une analyse
     private void ShowDetail()
     {
-        if (_selected < 0 || _selected >= _h.Count) { _detail.Child = new TextBlock { Text = "Aucune analyse enregistrée.", Foreground = Br("#97A1B3") }; return; }
+        if (_selected < 0 || _selected >= _h.Count) { _detail.Child = new TextBlock { Text = L.T("Aucune analyse enregistrée."), Foreground = Br("#97A1B3") }; return; }
         var p = _h[_selected];
         var sp = new StackPanel();
         var head = new DockPanel();
@@ -94,18 +94,18 @@ public sealed class HistoryChart
         score.Inlines.Add(new Run(" / 100") { FontSize = 12, FontWeight = FontWeights.Normal, Foreground = Br("#97A1B3") });
         DockPanel.SetDock(score, Dock.Right); head.Children.Add(score);
         var title = new StackPanel();
-        title.Children.Add(new TextBlock { Text = $"Analyse du {p.Date:dddd d MMMM yyyy à HH:mm}", FontSize = 13.5, FontWeight = FontWeights.SemiBold, Foreground = Br("#E6E9EF") });
+        title.Children.Add(new TextBlock { Text = L.F("Analyse du {0:dddd d MMMM yyyy à HH:mm}", p.Date), FontSize = 13.5, FontWeight = FontWeights.SemiBold, Foreground = Br("#E6E9EF") });
         var info = ScoreLabel(p.Score);
-        if (_selected > 0) { var d = p.Score - _h[_selected - 1].Score; info += d > 0 ? $" · ▲ +{d} par rapport à l'analyse précédente" : d < 0 ? $" · ▼ {d} par rapport à l'analyse précédente" : " · stable"; }
+        if (_selected > 0) { var d = p.Score - _h[_selected - 1].Score; info += d > 0 ? L.F(" · ▲ +{0} par rapport à l'analyse précédente", d) : d < 0 ? L.F(" · ▼ {0} par rapport à l'analyse précédente", d) : L.T(" · stable"); }
         title.Children.Add(new TextBlock { Text = info, FontSize = 12, Foreground = Br("#97A1B3"), Margin = new Thickness(0, 2, 0, 0) });
         head.Children.Add(title);
         sp.Children.Add(head);
 
         var badges = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
         void Badge(string t, string fg, string bg) => badges.Children.Add(new Border { Background = Br(bg), CornerRadius = new CornerRadius(7), Padding = new Thickness(9, 3, 9, 3), Margin = new Thickness(0, 0, 6, 6), Child = new TextBlock { Text = t, Foreground = Br(fg), FontSize = 12 } });
-        Badge($"{p.Crit} critique(s)", "#F87171", "#3A1618");
-        Badge($"{p.Warn} à surveiller", "#FBBF24", "#33290F");
-        Badge($"{p.Info} conseil(s)", "#7FB0FF", "#172440");
+        Badge(L.F("{0} critique(s)", p.Crit), "#F87171", "#3A1618");
+        Badge(L.F("{0} à surveiller", p.Warn), "#FBBF24", "#33290F");
+        Badge(L.F("{0} conseil(s)", p.Info), "#7FB0FF", "#172440");
         Badge($"{p.Ok} OK", "#5BD48A", "#14301F");
         sp.Children.Add(badges);
 
@@ -120,9 +120,9 @@ public sealed class HistoryChart
                 sp.Children.Add(tb);
             }
         }
-        else if (p.Crit + p.Warn + p.Info == 0) sp.Children.Add(new TextBlock { Text = "Aucun problème détecté lors de cette analyse.", FontSize = 12.5, Foreground = Br("#5BD48A") });
-        else sp.Children.Add(new TextBlock { Text = "Détail des problèmes non enregistré pour cette ancienne analyse.", FontSize = 12, Foreground = Br("#6B7590") });
-        sp.Children.Add(new TextBlock { Text = "Cliquez sur un point de la courbe pour voir une autre analyse.", FontSize = 11, Foreground = Br("#6B7590"), Margin = new Thickness(0, 8, 0, 0) });
+        else if (p.Crit + p.Warn + p.Info == 0) sp.Children.Add(new TextBlock { Text = L.T("Aucun problème détecté lors de cette analyse."), FontSize = 12.5, Foreground = Br("#5BD48A") });
+        else sp.Children.Add(new TextBlock { Text = L.T("Détail des problèmes non enregistré pour cette ancienne analyse."), FontSize = 12, Foreground = Br("#6B7590") });
+        sp.Children.Add(new TextBlock { Text = L.T("Cliquez sur un point de la courbe pour voir une autre analyse."), FontSize = 11, Foreground = Br("#6B7590"), Margin = new Thickness(0, 8, 0, 0) });
         _detail.Child = sp;
     }
 
@@ -148,7 +148,7 @@ public sealed class HistoryChart
             Canvas.SetLeft(t, 0); Canvas.SetTop(t, y - 7); _axis.Children.Add(t);
         }
 
-        _first.Text = _h.Count > 0 ? $"{_h[0].Date:dd/MM/yyyy HH:mm}" : "Aucune analyse enregistrée.";
+        _first.Text = _h.Count > 0 ? $"{_h[0].Date:dd/MM/yyyy HH:mm}" : L.T("Aucune analyse enregistrée.");
         _last.Text = _h.Count > 1 ? $"{_h[^1].Date:dd/MM/yyyy HH:mm}" : "";
         if (_h.Count == 0) return;
 
@@ -196,9 +196,9 @@ public sealed class HistoryChart
             body.Children.Add(new TextBlock { Text = $"{p.Date:dd/MM/yyyy HH:mm}", FontSize = 11, Foreground = Br("#97A1B3") });
             var tb = new TextBlock { FontSize = 13, Foreground = Br("#E6E9EF") };
             tb.Inlines.Add(new Run($"{p.Score} / 100") { FontWeight = FontWeights.SemiBold, Foreground = Br(ScoreColor(p.Score)) });
-            tb.Inlines.Add(new Run($"   {p.Crit} crit. · {p.Warn} à surv. · {p.Info} cons."));
+            tb.Inlines.Add(new Run(L.F("   {0} crit. · {1} à surv. · {2} cons.", p.Crit, p.Warn, p.Info)));
             body.Children.Add(tb);
-            body.Children.Add(new TextBlock { Text = "Cliquez pour le détail", FontSize = 10.5, Foreground = Br("#6B7590") });
+            body.Children.Add(new TextBlock { Text = L.T("Cliquez pour le détail"), FontSize = 10.5, Foreground = Br("#6B7590") });
             var tip = new Border
             {
                 Background = Br("#EE0E1116"), BorderBrush = Br("#2E3647"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8),

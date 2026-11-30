@@ -23,6 +23,7 @@ public sealed class Settings
     public bool AutoPrompt { get; set; } = true;
     public bool RestorePoint { get; set; } = true;
     public bool AutoUpdates { get; set; } = true;
+    public string? Lang { get; set; }
 }
 
 public sealed class HistoryPoint
@@ -110,13 +111,59 @@ public sealed class MainUi
         try { if (File.Exists(_historyFile)) _history = JsonSerializer.Deserialize<List<HistoryPoint>>(File.ReadAllText(_historyFile)) ?? new(); } catch { }
 
         using var xs = typeof(MainUi).Assembly.GetManifestResourceStream("MainWindow.xaml")!;
-        W = (Window)XamlReader.Load(xs);
+        W = (Window)XamlReader.Parse(TranslateXaml(new StreamReader(xs).ReadToEnd()));
         try { W.Icon = BitmapFrame.Create(new Uri("pack://application:,,,/Assets/app.ico")); } catch { }
         Wire();
     }
 
     public Window Window => W;
-    private T C<T>(string name) where T : class => (W.FindName(name) as T) ?? throw new InvalidOperationException("Élément manquant : " + name);
+
+    /// <summary>Traduit les textes de l'interface (attributs Text, Content, Header, ToolTip, Title).</summary>
+    public static string TranslateXaml(string xaml)
+    {
+        if (L.Code == "fr") return xaml;
+        var doc = System.Xml.Linq.XDocument.Parse(xaml);
+        foreach (var e in doc.Descendants())
+            foreach (var a in e.Attributes().Where(a => a.Name.LocalName is "Text" or "Content" or "Header" or "ToolTip" or "Title"))
+                if (!a.Value.StartsWith('{')) a.Value = L.T(a.Value);
+        return doc.ToString();
+    }
+
+    private void BuildLanguageChips()
+    {
+        var host = C<StackPanel>("LangChips");
+        foreach (var (code, name) in L.Languages)
+        {
+            bool on = code == L.Code;
+            var b = new Border
+            {
+                Child = new TextBlock { Text = code.ToUpperInvariant(), FontSize = 12, FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal, Foreground = Br(on ? "#FFFFFF" : "#97A1B3") },
+                Background = Br(on ? "#22345A" : "#1B2130"), BorderBrush = Br(on ? "#2F6FED" : "#2A3242"), BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(10), Padding = Th(10, 4, 10, 4), Margin = Th(4, 0, 0, 0), Cursor = System.Windows.Input.Cursors.Hand, ToolTip = name,
+            };
+            var c = code;
+            b.MouseLeftButtonUp += (_, _) => SwitchLanguage(c);
+            host.Children.Add(b);
+        }
+    }
+
+    /// <summary>Mémorise la langue choisie puis relance l'application dans cette langue.</summary>
+    private void SwitchLanguage(string code)
+    {
+        if (code == L.Code) return;
+        if (_current != null && _currentModal) { Info(L.T("Une opération est en cours : changez de langue quand elle sera terminée.")); return; }
+        _settings.Lang = code;
+        try { File.WriteAllText(_settingsFile, JsonSerializer.Serialize(_settings)); } catch { }
+        try
+        {
+            var exe = Environment.ProcessPath!;
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe, $"--lang {code} --restart") { UseShellExecute = false });
+            _closingAllowed = true;
+            Application.Current.Shutdown();
+        }
+        catch (Exception ex) { Info(L.T("Redémarrage impossible : ") + ex.Message, MessageBoxImage.Warning); }
+    }
+    private T C<T>(string name) where T : class => (W.FindName(name) as T) ?? throw new InvalidOperationException(L.T("Élément manquant : ") + name);
 
     // ------------------------------------------------------------------ petits outils d'interface
     private static readonly BrushConverter Bc = new();
@@ -158,14 +205,14 @@ public sealed class MainUi
     private static string Bullets(IEnumerable<string> items, int max = 20)
     {
         var l = items.Select(i => "   - " + i).ToList();
-        if (l.Count > max) l = l.Take(max - 1).Append($"   ... et {l.Count - max + 1} autre(s)").ToList();
+        if (l.Count > max) l = l.Take(max - 1).Append(L.F("   ... et {0} autre(s)", l.Count - max + 1)).ToList();
         return string.Join("\n", l);
     }
     private void RequestRestart(string text)
     {
-        if (!Confirm(text + "\n\nRedémarrer l'ordinateur maintenant ?\n(Enregistrez d'abord votre travail en cours.)")) return;
-        AppLog.Write("Redémarrage demandé.");
-        Proc.Run(null, Proc.Sys("shutdown.exe"), "/r /t 5 /c \"Dashboard PC : redémarrage pour terminer les réparations\"");
+        if (!Confirm(text + L.T("\n\nRedémarrer l'ordinateur maintenant ?\n(Enregistrez d'abord votre travail en cours.)"))) return;
+        AppLog.Write(L.T("Redémarrage demandé."));
+        Proc.Run(null, Proc.Sys("shutdown.exe"), L.T("/r /t 5 /c \"Dashboard PC : redémarrage pour terminer les réparations\""));
     }
 
     // ------------------------------------------------------------------ graphiques
@@ -197,29 +244,29 @@ public sealed class MainUi
     // ------------------------------------------------------------------ opérations en arrière-plan
     private async Task<(T? Result, string? Error)> RunOp<T>(string name, bool modal, string key, Func<OpContext, T> work)
     {
-        if (key != "" && !_keys.Add(key)) return (default, "déjà en cours");
+        if (key != "" && !_keys.Add(key)) return (default, L.T("déjà en cours"));
         try
         {
             if (_queue.Busy)
             {
-                AppLog.Write($"En attente : {name}" + (_current != null ? $" (après « {_current.Name} »)" : ""));
-                if (modal && _current != null) Info($"« {name} » démarrera dès que « {_current.Name} » sera terminé.");
+                AppLog.Write(L.F("En attente : {0}", name) + (_current != null ? L.F(" (après « {0} »)", _current.Name) : ""));
+                if (modal && _current != null) Info(L.F("« {0} » démarrera dès que « {1} » sera terminé.", name, _current.Name));
             }
             await _queue.Enter(modal);
             var ctx = new OpContext(name);
             _current = ctx; _currentModal = modal; _currentStart = DateTime.Now;
-            AppLog.Write("Début : " + name);
+            AppLog.Write(L.T("Début : ") + name);
             if (modal) { C<TextBlock>("TxtBusyTitle").Text = name; C<Grid>("Overlay").Visibility = Visibility.Visible; }
             C<ProgressBar>("PbTask").Visibility = Visibility.Visible;
             try { return (await Task.Run(() => work(ctx)), null); }
-            catch (Exception ex) { AppLog.Write("ERREUR : " + ex.Message); return (default, ex.Message); }
+            catch (Exception ex) { AppLog.Write(L.T("ERREUR : ") + ex.Message); return (default, ex.Message); }
             finally
             {
-                AppLog.Write($"Fin : {name} ({DateTime.Now - _currentStart:mm\\:ss})");
+                AppLog.Write(L.F("Fin : {0} ({1:mm\\:ss})", name, DateTime.Now - _currentStart));
                 _current = null;
                 C<Grid>("Overlay").Visibility = Visibility.Collapsed;
                 C<ProgressBar>("PbTask").Visibility = Visibility.Collapsed;
-                C<TextBlock>("TxtTask").Text = "Prêt.";
+                C<TextBlock>("TxtTask").Text = L.T("Prêt.");
                 _queue.Exit();
             }
         }
@@ -240,9 +287,9 @@ public sealed class MainUi
             C<TextBlock>("TxtBusy").Text = c.Status;
             var s2 = c.Status2; if (s2.Length > 140) s2 = s2[..137] + "...";
             C<TextBlock>("TxtBusy2").Text = s2;
-            C<TextBlock>("TxtBusyTime").Text = $"Temps écoulé : {elTxt}  ·  Ne fermez pas la fenêtre. Les détails sont dans l'onglet Journal.";
+            C<TextBlock>("TxtBusyTime").Text = L.F("Temps écoulé : {0}  ·  Ne fermez pas la fenêtre. Les détails sont dans l'onglet Journal.", elTxt);
         }
-        if (c.Name == "Analyse du PC")
+        if (c.Name == L.T("Analyse du PC"))
         {
             if (c.Progress >= 0) C<ProgressBar>("PbScan").Value = 100 * c.Progress;
             C<TextBlock>("TxtScanStatus").Text = c.Status;
@@ -253,7 +300,7 @@ public sealed class MainUi
     private void UpdateFixCount()
     {
         var n = _fixBoxes.Count(b => b.IsChecked == true);
-        var btn = C<Button>("BtnFixSel"); btn.Content = $"Réparer la sélection ({n})"; btn.IsEnabled = n > 0;
+        var btn = C<Button>("BtnFixSel"); btn.Content = L.F("Réparer la sélection ({0})", n); btn.IsEnabled = n > 0;
     }
 
     private sealed record FixItem(string Id, string[] Data, string Check, Level Level, bool Recommended);
@@ -295,7 +342,7 @@ public sealed class MainUi
                     if (!Fixes.All.TryGetValue(fid, out var f)) continue;
                     if (f.Run != null)
                     {
-                        var label = f.Title + (fid == rec ? "  (recommandé)" : "") + (f.Reboot ? "  · redémarrage" : "");
+                        var label = f.Title + (fid == rec ? L.T("  (recommandé)") : "") + (f.Reboot ? L.T("  · redémarrage") : "");
                         var cb = new CheckBox
                         {
                             Content = label, Margin = Th(0, 6, 18, 0), ToolTip = string.Join("\n", f.Actions),
@@ -328,7 +375,7 @@ public sealed class MainUi
         {
             case UiKind.Open: Proc.Open(f.Target); break;
             case UiKind.Tab: C<TabControl>("Tabs").SelectedIndex = int.Parse(f.Target); if (id == "gotoupdates") StartUpdateScans(); break;
-            case UiKind.Restart: RequestRestart("Un redémarrage termine les installations en attente et libère la mémoire."); break;
+            case UiKind.Restart: RequestRestart(L.T("Un redémarrage termine les installations en attente et libère la mémoire.")); break;
         }
     }
 
@@ -340,10 +387,10 @@ public sealed class MainUi
         {
             var sp = new StackPanel();
             sp.Children.Add(Text(f.Title, "#E6E9EF", 13, true));
-            sp.Children.Add(Text($"~{f.Minutes} min" + (f.Reboot ? " · redémarrage" : ""), "#97A1B3", 11));
+            sp.Children.Add(Text(L.F("~{0} min", f.Minutes) + (f.Reboot ? L.T(" · redémarrage") : ""), "#97A1B3", 11));
             var b = new Button { Content = sp, Width = 260, Padding = Th(14, 10, 14, 10), ToolTip = string.Join("\n", f.Actions) };
             var id = f.Id;
-            b.Click += (_, _) => _ = Repair([new FixItem(id, [], "Boîte à outils", Level.Info, true)], "");
+            b.Click += (_, _) => _ = Repair([new FixItem(id, [], L.T("Boîte à outils"), Level.Info, true)], "");
             panel.Children.Add(b);
         }
     }
@@ -357,39 +404,39 @@ public sealed class MainUi
             if (!byId.TryGetValue(it.Id, out var l)) byId[it.Id] = l = new List<string>();
             foreach (var d in it.Data) if (!l.Contains(d)) l.Add(d);
         }
-        if (byId.Count == 0) { Info("Aucune réparation n'est cochée."); return; }
+        if (byId.Count == 0) { Info(L.T("Aucune réparation n'est cochée.")); return; }
         var t = new List<string>();
         if (intro != "") { t.Add(intro); t.Add(""); }
-        t.Add("Voici exactement ce qui va être fait :");
+        t.Add(L.T("Voici exactement ce qui va être fait :"));
         int minutes = 0; bool irrev = false;
         foreach (var (id, data) in byId)
         {
             var f = Fixes.All[id];
             minutes += f.Minutes; irrev |= f.Irreversible;
-            t.Add(""); t.Add("■ " + f.Title + (f.Reboot ? "  (redémarrage nécessaire)" : ""));
+            t.Add(""); t.Add("■ " + f.Title + (f.Reboot ? L.T("  (redémarrage nécessaire)") : ""));
             foreach (var a in f.Actions) t.Add("     - " + a);
-            if (id is "services" or "chkdsk") t.Add("     Concerné : " + string.Join(", ", data));
-            if (id == "devices") t.Add($"     {data.Count} périphérique(s) concerné(s)");
+            if (id is "services" or "chkdsk") t.Add(L.T("     Concerné : ") + string.Join(", ", data));
+            if (id == "devices") t.Add(L.F("     {0} périphérique(s) concerné(s)", data.Count));
         }
         t.Add("");
         var wantRp = C<CheckBox>("ChkRestore").IsChecked == true && Checks.IsClient && !byId.ContainsKey("restorepoint");
-        if (wantRp) t.Add("Un point de restauration Windows sera créé d'abord.");
-        if (irrev) t.Add("Les fichiers supprimés par le nettoyage ne peuvent pas être récupérés.");
-        t.Add($"Durée estimée : jusqu'à {Math.Max(1, minutes)} minute(s). Vous pouvez continuer à utiliser le PC.");
-        t.Add(""); t.Add("Lancer ces réparations ?");
-        if (!Confirm(string.Join("\n", t), MessageBoxImage.Warning)) { AppLog.Write("Réparation annulée : non confirmée."); return; }
+        if (wantRp) t.Add(L.T("Un point de restauration Windows sera créé d'abord."));
+        if (irrev) t.Add(L.T("Les fichiers supprimés par le nettoyage ne peuvent pas être récupérés."));
+        t.Add(L.F("Durée estimée : jusqu'à {0} minute(s). Vous pouvez continuer à utiliser le PC.", Math.Max(1, minutes)));
+        t.Add(""); t.Add(L.T("Lancer ces réparations ?"));
+        if (!Confirm(string.Join("\n", t), MessageBoxImage.Warning)) { AppLog.Write(L.T("Réparation annulée : non confirmée.")); return; }
 
         var list = new List<(string Id, string[] Data)>();
         if (wantRp) list.Add(("restorepoint", ["auto"]));
         list.AddRange(byId.Select(kv => (kv.Key, kv.Value.ToArray())));
-        AppLog.Write("Réparations confirmées : " + string.Join(", ", list.Select(l => l.Id)));
-        var (res, err) = await RunOp("Réparation en cours", true, "", ctx => list.Select(x => Fixes.Invoke(ctx, x.Id, x.Data)).ToList());
+        AppLog.Write(L.T("Réparations confirmées : ") + string.Join(", ", list.Select(l => l.Id)));
+        var (res, err) = await RunOp(L.T("Réparation en cours"), true, "", ctx => list.Select(x => Fixes.Invoke(ctx, x.Id, x.Data)).ToList());
         res ??= new();
         var okN = res.Count(r => r.Ok);
-        var summary = $"{okN} réparation(s) réussie(s) sur {res.Count}.\n\n" + string.Join("\n", res.Select(r => $"{(r.Ok ? "✔" : "✖")} {r.Title} : {r.Message}"));
-        if (err != null) summary += "\n\nErreur : " + err;
+        var summary = L.F("{0} réparation(s) réussie(s) sur {1}.\n\n", okN, res.Count) + string.Join("\n", res.Select(r => $"{(r.Ok ? "✔" : "✖")} {r.Title} : {r.Message}"));
+        if (err != null) summary += L.T("\n\nErreur : ") + err;
         UpdateDisks();
-        if (res.Any(r => r.Reboot)) RequestRestart(summary + "\n\nCertaines réparations se terminent au redémarrage.");
+        if (res.Any(r => r.Reboot)) RequestRestart(summary + L.T("\n\nCertaines réparations se terminent au redémarrage."));
         else Info(summary, okN == res.Count ? MessageBoxImage.Information : MessageBoxImage.Warning);
         _ = StartScan();
     }
@@ -409,13 +456,13 @@ public sealed class MainUi
     private async Task StartScan()
     {
         C<Button>("BtnScan").IsEnabled = false; C<Button>("BtnDashScan").IsEnabled = false;
-        C<ProgressBar>("PbScan").Value = 0; C<TextBlock>("TxtScanStatus").Text = "Analyse en cours...";
-        var (res, err) = await RunOp("Analyse du PC", false, "scan", ctx => Checks.RunAll(ctx));
+        C<ProgressBar>("PbScan").Value = 0; C<TextBlock>("TxtScanStatus").Text = L.T("Analyse en cours...");
+        var (res, err) = await RunOp(L.T("Analyse du PC"), false, "scan", ctx => Checks.RunAll(ctx));
         C<Button>("BtnScan").IsEnabled = true; C<Button>("BtnDashScan").IsEnabled = true;
-        if (res == null) { C<TextBlock>("TxtScanStatus").Text = err == "déjà en cours" ? "Analyse déjà en cours." : "Analyse impossible : " + err; return; }
+        if (res == null) { C<TextBlock>("TxtScanStatus").Text = err == L.T("déjà en cours") ? L.T("Analyse déjà en cours.") : L.T("Analyse impossible : ") + err; return; }
         _results = res; _lastScan = DateTime.Now;
         C<ProgressBar>("PbScan").Value = 100;
-        C<TextBlock>("TxtScanStatus").Text = $"Analyse terminée à {_lastScan:HH:mm} : {res.Count} point(s) vérifié(s).";
+        C<TextBlock>("TxtScanStatus").Text = L.F("Analyse terminée à {0:HH:mm} : {1} point(s) vérifié(s).", _lastScan, res.Count);
         BuildDiagList(); UpdateScoreView(); AddHistoryPoint();
         var probs = ProblemItems();
         if (probs.Count > 0 && C<CheckBox>("ChkAutoPrompt").IsChecked == true && _captureDir == null)
@@ -425,7 +472,7 @@ public sealed class MainUi
             {
                 _lastPrompted = sig;
                 var names = _results.Where(r => r.Level is Level.Crit or Level.Warn).Select(r => $"{r.Title} ({Fmt.Label(r.Level)})").ToList();
-                await Repair(probs, $"L'analyse a trouvé {names.Count} problème(s) :\n{Bullets(names, 10)}");
+                await Repair(probs, L.F("L'analyse a trouvé {0} problème(s) :\n{1}", names.Count, Bullets(names, 10)));
             }
         }
     }
@@ -438,16 +485,16 @@ public sealed class MainUi
         var ts = C<TextBlock>("TxtScore"); ts.Text = score.ToString(); ts.Foreground = Br(col);
         int nc = _results.Count(r => r.Level == Level.Crit), nw = _results.Count(r => r.Level == Level.Warn),
             ni = _results.Count(r => r.Level == Level.Info), no = _results.Count(r => r.Level == Level.Ok);
-        C<TextBlock>("TxtNCrit").Text = $"{nc} critique(s)"; C<TextBlock>("TxtNWarn").Text = $"{nw} à surveiller";
-        C<TextBlock>("TxtNInfo").Text = $"{ni} conseil(s)"; C<TextBlock>("TxtNOk").Text = $"{no} OK";
+        C<TextBlock>("TxtNCrit").Text = L.F("{0} critique(s)", nc); C<TextBlock>("TxtNWarn").Text = L.F("{0} à surveiller", nw);
+        C<TextBlock>("TxtNInfo").Text = L.F("{0} conseil(s)", ni); C<TextBlock>("TxtNOk").Text = $"{no} OK";
         var lbl = C<TextBlock>("TxtScoreLabel");
-        lbl.Text = nc > 0 ? "Des problèmes importants sont à réparer" : nw > 0 ? "Quelques points à surveiller" : ni > 0 ? "Bon état, quelques conseils" : "Excellent état";
+        lbl.Text = nc > 0 ? L.T("Des problèmes importants sont à réparer") : nw > 0 ? L.T("Quelques points à surveiller") : ni > 0 ? L.T("Bon état, quelques conseils") : L.T("Excellent état");
         lbl.Foreground = Br(col);
         var top = _results.Where(r => r.Level is Level.Crit or Level.Warn).OrderBy(r => r.Level).Take(3).Select(r => r.Title).ToList();
-        C<TextBlock>("TxtScoreDetail").Text = top.Count > 0 ? "À traiter : " + string.Join(", ", top) + "." : "Aucun problème important détecté.";
+        C<TextBlock>("TxtScoreDetail").Text = top.Count > 0 ? L.T("À traiter : ") + string.Join(", ", top) + "." : L.T("Aucun problème important détecté.");
         C<Button>("BtnDashFix").IsEnabled = ProblemItems().Count > 0;
-        C<TextBlock>("TxtLastScan").Text = $"Dernière analyse : {_lastScan:dd/MM/yyyy HH:mm}";
-        var hs = C<TextBlock>("TxtHeadScore"); hs.Text = $"Santé : {score}/100"; hs.Foreground = Br(col);
+        C<TextBlock>("TxtLastScan").Text = L.F("Dernière analyse : {0:dd/MM/yyyy HH:mm}", _lastScan);
+        var hs = C<TextBlock>("TxtHeadScore"); hs.Text = L.F("Santé : {0}/100", score); hs.Foreground = Br(col);
 
         var cat = C<StackPanel>("CatPanel");
         cat.Children.Clear();
@@ -458,9 +505,9 @@ public sealed class MainUi
             // Trois couleurs : vert (OK), jaune (à surveiller ou conseil), rouge (critique)
             const string Green = "#5BD48A", Yellow = "#FBBF24", Red = "#EF4444";
             int nOk = items.Count(r => r.Level == Level.Ok), nMid = items.Count(r => r.Level is Level.Warn or Level.Info), nCrit = items.Count(r => r.Level == Level.Crit);
-            var (status, color) = nCrit > 0 ? ($"{nCrit} critique(s)", Red)
-                : items.Any(r => r.Level == Level.Warn) ? ($"{items.Count(r => r.Level == Level.Warn)} à surveiller", Yellow)
-                : nMid > 0 ? ($"{nMid} conseil(s)", Yellow) : ("OK", Green);
+            var (status, color) = nCrit > 0 ? (L.F("{0} critique(s)", nCrit), Red)
+                : items.Any(r => r.Level == Level.Warn) ? (L.F("{0} à surveiller", items.Count(r => r.Level == Level.Warn)), Yellow)
+                : nMid > 0 ? (L.F("{0} conseil(s)", nMid), Yellow) : ("OK", Green);
             var dp = new DockPanel { Margin = Th(0, 0, 0, 4) };
             var cnt = Text(status, color, 11.5);
             DockPanel.SetDock(cnt, Dock.Right); dp.Children.Add(cnt);
@@ -468,7 +515,7 @@ public sealed class MainUi
             cat.Children.Add(dp);
             var g = new Grid { Height = 4, Margin = Th(0, 0, 0, 12) };
             int k = 0;
-            foreach (var (n, segCol, label) in new[] { (nOk, Green, "OK"), (nMid, Yellow, "À surveiller / conseil"), (nCrit, Red, "Critique") })
+            foreach (var (n, segCol, label) in new[] { (nOk, Green, "OK"), (nMid, Yellow, L.T("À surveiller / conseil")), (nCrit, Red, L.T("Critique")) })
             {
                 if (n == 0) continue;
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(n, GridUnitType.Star) });
@@ -507,20 +554,20 @@ public sealed class MainUi
         {
             double used = 100.0 * (d.TotalSize - d.AvailableFreeSpace) / d.TotalSize;
             var dp = new DockPanel { Margin = Th(0, 0, 0, 4) };
-            var right = Text($"{Fmt.Size(d.AvailableFreeSpace)} libres sur {Fmt.Size(d.TotalSize)}", "#97A1B3", 12);
+            var right = Text(L.F("{0} libres sur {1}", Fmt.Size(d.AvailableFreeSpace), Fmt.Size(d.TotalSize)), "#97A1B3", 12);
             DockPanel.SetDock(right, Dock.Right); dp.Children.Add(right);
             var isSys = string.Equals(d.Name, sys, StringComparison.OrdinalIgnoreCase);
             string label = "";
             try { label = d.VolumeLabel; } catch { }
             dp.Children.Add(Text($"{d.Name.TrimEnd('\\')}  {(label != "" ? label : isSys ? "Windows" : "")}", "#E6E9EF", 13, true));
             panel.Children.Add(dp);
-            var bar = Bar(used, 100, UsageColor(used, "#3B82F6"), 12); bar.Margin = Th(0, 0, 0, 14); bar.ToolTip = $"{used:0} % utilisés";
+            var bar = Bar(used, 100, UsageColor(used, "#3B82F6"), 12); bar.Margin = Th(0, 0, 0, 14); bar.ToolTip = L.F("{0:0} % utilisés", used);
             panel.Children.Add(bar);
             if (isSys && _gauges.TryGetValue(Part.Disk, out var gd))
             {
                 SetRing(gd.Arc, used, GaugeSize, GaugeThick, UsageColor(used));
                 gd.Value.Text = $"{used:0} %";
-                gd.Extra.Text = $"Disque {d.Name.TrimEnd('\\')} · {Fmt.Size(d.AvailableFreeSpace)} libres";
+                gd.Extra.Text = L.F("Disque {0} · {1} libres", d.Name.TrimEnd('\\'), Fmt.Size(d.AvailableFreeSpace));
             }
         }
     }
@@ -543,40 +590,40 @@ public sealed class MainUi
             using var cv = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
             var build = Environment.OSVersion.Version.Build;
             var name = Convert.ToString(cv?.GetValue("ProductName")) ?? "Windows";
-            if (build >= 22000) name = name.Replace("Windows 10", "Windows 11");
-            AddInfoRow("Système", $"{name} {cv?.GetValue("DisplayVersion")} (build {build}.{cv?.GetValue("UBR")})");
+            if (build >= 22000) name = name.Replace(L.T("Windows 10"), L.T("Windows 11"));
+            AddInfoRow(L.T("Système"), L.F("{0} {1} (build {2}.{3})", name, cv?.GetValue("DisplayVersion"), build, cv?.GetValue("UBR")));
         }
         catch { }
         try
         {
             var cpu = Wmi.First(@"root\cimv2", "SELECT Name, NumberOfCores, NumberOfLogicalProcessors FROM Win32_Processor");
-            if (cpu != null) AddInfoRow("Processeur", $"{System.Text.RegularExpressions.Regex.Replace(cpu.Str("Name"), @"\s+", " ").Trim()} · {cpu.Num("NumberOfCores")} cœurs / {cpu.Num("NumberOfLogicalProcessors")} threads");
+            if (cpu != null) AddInfoRow(L.T("Processeur"), L.F("{0} · {1} cœurs / {2} threads", System.Text.RegularExpressions.Regex.Replace(cpu.Str("Name"), @"\s+", " ").Trim(), cpu.Num("NumberOfCores"), cpu.Num("NumberOfLogicalProcessors")));
         }
         catch { }
-        AddInfoRow("Mémoire", Fmt.Size(Native.Memory().ullTotalPhys));
+        AddInfoRow(L.T("Mémoire"), Fmt.Size(Native.Memory().ullTotalPhys));
         try
         {
             var gpus = Wmi.Query(@"root\cimv2", "SELECT Name FROM Win32_VideoController").Select(o => o.Str("Name"))
                 .Where(n => !System.Text.RegularExpressions.Regex.IsMatch(n, "Basic Display|Remote|Mirror|Virtual")).ToList();
-            if (gpus.Count > 0) AddInfoRow("Carte graphique", string.Join(" · ", gpus));
+            if (gpus.Count > 0) AddInfoRow(L.T("Carte graphique"), string.Join(" · ", gpus));
             var cs = Wmi.First(@"root\cimv2", "SELECT Manufacturer, Model FROM Win32_ComputerSystem");
-            if (cs != null) AddInfoRow("Modèle", $"{cs.Str("Manufacturer")} {cs.Str("Model")}");
+            if (cs != null) AddInfoRow(L.T("Modèle"), $"{cs.Str("Manufacturer")} {cs.Str("Model")}");
         }
         catch { }
         var up = TimeSpan.FromMilliseconds(Environment.TickCount64);
-        AddInfoRow("Allumé depuis", $"{up.Days} j {up.Hours} h {up.Minutes} min");
+        AddInfoRow(L.T("Allumé depuis"), L.F("{0} j {1} h {2} min", up.Days, up.Hours, up.Minutes));
     }
 
     // ------------------------------------------------------------------ mises à jour
     private void UpdateUpdCounts()
     {
         int n = _wgBoxes.Count(b => b.IsChecked == true), m = _wuBoxes.Count(b => b.IsChecked == true);
-        var a = C<Button>("BtnWgUpdate"); a.Content = $"Mettre à jour la sélection ({n})"; a.IsEnabled = n > 0;
-        var b = C<Button>("BtnWuInstall"); b.Content = $"Installer la sélection ({m})"; b.IsEnabled = m > 0;
+        var a = C<Button>("BtnWgUpdate"); a.Content = L.F("Mettre à jour la sélection ({0})", n); a.IsEnabled = n > 0;
+        var b = C<Button>("BtnWuInstall"); b.Content = L.F("Installer la sélection ({0})", m); b.IsEnabled = m > 0;
         var s = C<TextBlock>("TxtUpdSoftN"); s.Text = _wgList == null ? "?" : _wgList.Count.ToString();
         var w = C<TextBlock>("TxtUpdWinN"); w.Text = _wuList == null ? "?" : _wuList.Count(u => !u.Optional).ToString();
         foreach (var t in new[] { s, w }) t.Foreground = Br(t.Text == "?" ? "#97A1B3" : t.Text == "0" ? "#5BD48A" : "#FBBF24");
-        if (_wgList != null || _wuList != null) C<TextBlock>("TxtUpdState").Text = $"Dernière recherche : {DateTime.Now:HH:mm}";
+        if (_wgList != null || _wuList != null) C<TextBlock>("TxtUpdState").Text = L.F("Dernière recherche : {0:HH:mm}", DateTime.Now);
     }
 
     private Border UpdateRow(string title, string sub, object tag, List<CheckBox> boxes, IEnumerable<string> badges)
@@ -604,7 +651,7 @@ public sealed class MainUi
         foreach (var pk in _wgList ?? new())
         {
             p.Children.Add(UpdateRow(pk.Name, $"{pk.Version} → {pk.Available}   ·   {pk.Id}", pk, _wgBoxes, [pk.Source]));
-            if (pk.Truncated) { var cb = _wgBoxes[^1]; cb.IsEnabled = false; cb.ToolTip = "Identifiant tronqué par winget : mettez ce logiciel à jour depuis le logiciel lui-même."; }
+            if (pk.Truncated) { var cb = _wgBoxes[^1]; cb.IsEnabled = false; cb.ToolTip = L.T("Identifiant tronqué par winget : mettez ce logiciel à jour depuis le logiciel lui-même."); }
         }
         UpdateUpdCounts();
     }
@@ -616,8 +663,8 @@ public sealed class MainUi
         {
             var sub = new List<string>();
             if (u.Kb != "") sub.Add(u.Kb);
-            if (u.Size > 0) sub.Add("jusqu'à " + Fmt.Size(u.Size));
-            p.Children.Add(UpdateRow(u.Title, string.Join("   ·   ", sub), u, _wuBoxes, [u.Driver ? "Pilote" : "", u.Optional ? "Facultative" : "Importante"]));
+            if (u.Size > 0) sub.Add(L.T("jusqu'à ") + Fmt.Size(u.Size));
+            p.Children.Add(UpdateRow(u.Title, string.Join("   ·   ", sub), u, _wuBoxes, [u.Driver ? L.T("Pilote") : "", u.Optional ? L.T("Facultative") : L.T("Importante")]));
         }
         UpdateUpdCounts();
     }
@@ -628,12 +675,12 @@ public sealed class MainUi
         var wg = Updates.WingetPath();
         if (wg == null)
         {
-            msg.Text = "winget n'est pas disponible. Installez « Programme d'installation d'application » (App Installer) depuis le Microsoft Store, puis réessayez.";
+            msg.Text = L.T("winget n'est pas disponible. Installez « Programme d'installation d'application » (App Installer) depuis le Microsoft Store, puis réessayez.");
             msg.Foreground = Br("#FBBF24"); return;
         }
-        msg.Text = "Recherche en cours..."; msg.Foreground = Br("#97A1B3");
-        var (lines, err) = await RunOp("Recherche des mises à jour des logiciels", false, "wgscan", ctx => Updates.FindWingetUpdates(ctx, wg));
-        if (lines == null) { if (err != "déjà en cours") { msg.Text = "Recherche impossible : " + err; msg.Foreground = Br("#F87171"); } return; }
+        msg.Text = L.T("Recherche en cours..."); msg.Foreground = Br("#97A1B3");
+        var (lines, err) = await RunOp(L.T("Recherche des mises à jour des logiciels"), false, "wgscan", ctx => Updates.FindWingetUpdates(ctx, wg));
+        if (lines == null) { if (err != L.T("déjà en cours")) { msg.Text = L.T("Recherche impossible : ") + err; msg.Foreground = Br("#F87171"); } return; }
         try { File.WriteAllLines(System.IO.Path.Combine(AppLog.DataPath, "winget-derniere-recherche.txt"), lines, Encoding.UTF8); } catch { }
         var list = Updates.ParseWingetTable(lines);
         if (list == null)
@@ -641,29 +688,29 @@ public sealed class MainUi
             _wgList = new();
             var last = lines.Select(Proc.Clean).LastOrDefault(l => System.Text.RegularExpressions.Regex.IsMatch(l, @"\w{3}")) ?? "";
             if (last.Length > 200) last = last[..197] + "...";
-            msg.Text = "Aucune mise à jour trouvée. " + last; msg.Foreground = Br("#5BD48A");
+            msg.Text = L.T("Aucune mise à jour trouvée. ") + last; msg.Foreground = Br("#5BD48A");
         }
         else
         {
             _wgList = list;
-            msg.Text = list.Count > 0 ? $"{list.Count} mise(s) à jour disponible(s). Cochez celles à installer." : "Tous vos logiciels connus de winget sont à jour.";
+            msg.Text = list.Count > 0 ? L.F("{0} mise(s) à jour disponible(s). Cochez celles à installer.", list.Count) : L.T("Tous vos logiciels connus de winget sont à jour.");
             msg.Foreground = Br(list.Count > 0 ? "#FBBF24" : "#5BD48A");
         }
-        AppLog.Write($"winget : {_wgList.Count} mise(s) à jour disponible(s).");
+        AppLog.Write(L.F("winget : {0} mise(s) à jour disponible(s).", _wgList.Count));
         BuildWgList();
     }
 
     private async Task StartWuScan()
     {
         var msg = C<TextBlock>("TxtWuMsg");
-        msg.Text = "Recherche en cours (une à plusieurs minutes)..."; msg.Foreground = Br("#97A1B3");
-        var (list, err) = await RunOp("Recherche Windows Update", false, "wuscan", Updates.FindWindowsUpdates);
-        if (list == null) { if (err != "déjà en cours") { msg.Text = "Recherche impossible : " + err; msg.Foreground = Br("#F87171"); } return; }
+        msg.Text = L.T("Recherche en cours (une à plusieurs minutes)..."); msg.Foreground = Br("#97A1B3");
+        var (list, err) = await RunOp(L.T("Recherche Windows Update"), false, "wuscan", Updates.FindWindowsUpdates);
+        if (list == null) { if (err != L.T("déjà en cours")) { msg.Text = L.T("Recherche impossible : ") + err; msg.Foreground = Br("#F87171"); } return; }
         _wuList = list;
         var imp = list.Count(u => !u.Optional);
-        msg.Text = list.Count > 0 ? $"{list.Count} mise(s) à jour, dont {imp} importante(s)." : "Windows est à jour.";
+        msg.Text = list.Count > 0 ? L.F("{0} mise(s) à jour, dont {1} importante(s).", list.Count, imp) : L.T("Windows est à jour.");
         msg.Foreground = Br(imp > 0 ? "#FBBF24" : "#5BD48A");
-        AppLog.Write($"Windows Update : {list.Count} mise(s) à jour disponible(s).");
+        AppLog.Write(L.F("Windows Update : {0} mise(s) à jour disponible(s).", list.Count));
         BuildWuList();
     }
 
@@ -677,17 +724,17 @@ public sealed class MainUi
     {
         var sel = _wgBoxes.Where(b => b.IsChecked == true).Select(b => (WingetPackage)b.Tag).ToList();
         if (sel.Count == 0) return;
-        var msg = $"Vous allez mettre à jour {sel.Count} logiciel(s) avec winget, l'outil officiel de Microsoft :\n\n{Bullets(sel.Select(p => $"{p.Name}  ({p.Version} → {p.Available})"))}\n\nFermez ces logiciels avant de continuer. Une mise à jour ne peut pas être annulée.\n\nConfirmez-vous ?";
-        if (!Confirm(msg)) { AppLog.Write("Mises à jour des logiciels annulées : non confirmées."); return; }
+        var msg = L.F("Vous allez mettre à jour {0} logiciel(s) avec winget, l'outil officiel de Microsoft :\n\n{1}\n\nFermez ces logiciels avant de continuer. Une mise à jour ne peut pas être annulée.\n\nConfirmez-vous ?", sel.Count, Bullets(sel.Select(p => $"{p.Name}  ({p.Version} → {p.Available})")));
+        if (!Confirm(msg)) { AppLog.Write(L.T("Mises à jour des logiciels annulées : non confirmées.")); return; }
         var wg = Updates.WingetPath()!;
-        var (res, _) = await RunOp("Mise à jour des logiciels", true, "", ctx => Updates.InstallWinget(ctx, wg, sel));
+        var (res, _) = await RunOp(L.T("Mise à jour des logiciels"), true, "", ctx => Updates.InstallWinget(ctx, wg, sel));
         res ??= new();
         var done = res.Where(r => r.Ok).Select(r => r.Id).ToHashSet();
         _wgList = _wgList?.Where(p => !done.Contains(p.Id)).ToList();
         BuildWgList();
-        var bad = res.Where(r => !r.Ok).Select(r => $"{r.Title} (code {r.Code})").ToList();
-        var summary = $"{done.Count} logiciel(s) mis à jour sur {res.Count}.";
-        if (bad.Count > 0) Info(summary + "\n\nÉchecs :\n" + Bullets(bad) + "\n\nCertains logiciels doivent être fermés, ou mis à jour depuis le logiciel lui-même.", MessageBoxImage.Warning);
+        var bad = res.Where(r => !r.Ok).Select(r => L.F("{0} (code {1})", r.Title, r.Code)).ToList();
+        var summary = L.F("{0} logiciel(s) mis à jour sur {1}.", done.Count, res.Count);
+        if (bad.Count > 0) Info(summary + L.T("\n\nÉchecs :\n") + Bullets(bad) + L.T("\n\nCertains logiciels doivent être fermés, ou mis à jour depuis le logiciel lui-même."), MessageBoxImage.Warning);
         else Info(summary);
     }
 
@@ -695,19 +742,19 @@ public sealed class MainUi
     {
         var sel = _wuBoxes.Where(b => b.IsChecked == true).Select(b => (WinUpdate)b.Tag).ToList();
         if (sel.Count == 0) return;
-        var msg = $"Vous allez télécharger et installer {sel.Count} mise(s) à jour Windows :\n\n{Bullets(sel.Select(u => u.Title))}\n\nLes conditions de licence de Microsoft éventuelles seront acceptées. Le PC devra peut-être redémarrer.\n\nConfirmez-vous ?";
-        if (!Confirm(msg)) { AppLog.Write("Mises à jour Windows annulées : non confirmées."); return; }
+        var msg = L.F("Vous allez télécharger et installer {0} mise(s) à jour Windows :\n\n{1}\n\nLes conditions de licence de Microsoft éventuelles seront acceptées. Le PC devra peut-être redémarrer.\n\nConfirmez-vous ?", sel.Count, Bullets(sel.Select(u => u.Title)));
+        if (!Confirm(msg)) { AppLog.Write(L.T("Mises à jour Windows annulées : non confirmées.")); return; }
         var ids = sel.Select(u => u.Id).ToList();
-        var (res, err) = await RunOp("Installation des mises à jour Windows", true, "", ctx => Updates.InstallWindowsUpdates(ctx, ids));
+        var (res, err) = await RunOp(L.T("Installation des mises à jour Windows"), true, "", ctx => Updates.InstallWindowsUpdates(ctx, ids));
         res ??= new();
         var done = res.Where(r => r.Ok).Select(r => r.Id).ToHashSet();
         _wuList = _wuList?.Where(u => !done.Contains(u.Id)).ToList();
         BuildWuList();
-        var summary = $"{done.Count} mise(s) à jour installée(s) sur {res.Count}.";
-        if (err != null) summary += "\n\nErreur : " + err;
+        var summary = L.F("{0} mise(s) à jour installée(s) sur {1}.", done.Count, res.Count);
+        if (err != null) summary += L.T("\n\nErreur : ") + err;
         var bad = res.Where(r => !r.Ok).Select(r => r.Title).ToList();
-        if (bad.Count > 0) summary += "\n\nÉchecs :\n" + Bullets(bad);
-        if (res.Any(r => r.Reboot)) RequestRestart(summary + "\n\nWindows doit redémarrer pour terminer l'installation.");
+        if (bad.Count > 0) summary += L.T("\n\nÉchecs :\n") + Bullets(bad);
+        if (res.Any(r => r.Reboot)) RequestRestart(summary + L.T("\n\nWindows doit redémarrer pour terminer l'installation."));
         else Info(summary, bad.Count > 0 || err != null ? MessageBoxImage.Warning : MessageBoxImage.Information);
     }
 
@@ -717,19 +764,19 @@ public sealed class MainUi
         var m = _mon;
         if (!m.Ready || m.Stamp == _lastStamp) return;
         _lastStamp = m.Stamp;
-        _chart.Push("Processeur", m.Cpu);
+        _chart.Push(L.T("Processeur"), m.Cpu);
         var gc = _gauges[Part.Cpu]; SetRing(gc.Arc, m.Cpu, GaugeSize, GaugeThick, UsageColor(m.Cpu)); gc.Value.Text = $"{m.Cpu:0} %";
-        _chart.Push("Mémoire", m.Ram);
+        _chart.Push(L.T("Mémoire"), m.Ram);
         var gr = _gauges[Part.Ram]; SetRing(gr.Arc, m.Ram, GaugeSize, GaugeThick, UsageColor(m.Ram)); gr.Value.Text = $"{m.Ram:0} %";
-        gr.Extra.Text = $"{Fmt.Size(m.RamUsed)} utilisés sur {Fmt.Size(m.RamTotal)}";
+        gr.Extra.Text = L.F("{0} utilisés sur {1}", Fmt.Size(m.RamUsed), Fmt.Size(m.RamTotal));
         var gg = _gauges[Part.Gpu];
-        if (m.Gpu is double g) { _chart.Push("Carte graphique", g); SetRing(gg.Arc, g, GaugeSize, GaugeThick, UsageColor(g)); gg.Value.Text = $"{g:0} %"; }
+        if (m.Gpu is double g) { _chart.Push(L.T("Carte graphique"), g); SetRing(gg.Arc, g, GaugeSize, GaugeThick, UsageColor(g)); gg.Value.Text = $"{g:0} %"; }
         else gg.Value.Text = "n/d";
-        SetTemp(Part.Cpu, null, "Windows ne donne pas la température du processeur sans pilote spécial du fabricant (AMD Ryzen Master, Intel XTU…).");
-        SetTemp(Part.Ram, null, "Windows ne donne pas la température de la mémoire.");
-        SetTemp(Part.Gpu, m.GpuTemp, "Le pilote de la carte graphique ne communique pas sa température.");
-        SetTemp(Part.Disk, m.DiskTemp, "Le disque ne communique pas sa température.");
-        SetTemp(Part.Board, m.BoardTemp, "La carte mère ne communique pas de température à Windows (capteur ACPI absent).");
+        SetTemp(Part.Cpu, null, L.T("Windows ne donne pas la température du processeur sans pilote spécial du fabricant (AMD Ryzen Master, Intel XTU…)."));
+        SetTemp(Part.Ram, null, L.T("Windows ne donne pas la température de la mémoire."));
+        SetTemp(Part.Gpu, m.GpuTemp, L.T("Le pilote de la carte graphique ne communique pas sa température."));
+        SetTemp(Part.Disk, m.DiskTemp, L.T("Le disque ne communique pas sa température."));
+        SetTemp(Part.Board, m.BoardTemp, L.T("La carte mère ne communique pas de température à Windows (capteur ACPI absent)."));
         var gb = _gauges[Part.Board];
         if (m.BoardTemp is int bt)
         {
@@ -740,7 +787,7 @@ public sealed class MainUi
 
         _chart.Render();
 
-        _netChart.Push("Réception", m.NetDown); _netChart.Push("Envoi", m.NetUp);
+        _netChart.Push(L.T("Réception"), m.NetDown); _netChart.Push(L.T("Envoi"), m.NetUp);
         C<TextBlock>("TxtNetDown").Text = Fmt.Rate(m.NetDown); C<TextBlock>("TxtNetUp").Text = Fmt.Rate(m.NetUp);
         _netChart.Render();
     }
@@ -753,7 +800,7 @@ public sealed class MainUi
     private void BuildGauges()
     {
         var grid = C<UniformGrid>("GaugeGrid");
-        foreach (var (part, title) in new[] { (Part.Cpu, "Processeur"), (Part.Ram, "Mémoire"), (Part.Gpu, "Carte graphique"), (Part.Disk, "Disque"), (Part.Board, "Carte mère") })
+        foreach (var (part, title) in new[] { (Part.Cpu, L.T("Processeur")), (Part.Ram, L.T("Mémoire")), (Part.Gpu, L.T("Carte graphique")), (Part.Disk, L.T("Disque")), (Part.Board, L.T("Carte mère")) })
         {
             var sp = new StackPanel { Margin = Th(6, 0, 6, 0) };
             var ring = new Grid { Width = GaugeSize, Height = GaugeSize, HorizontalAlignment = HorizontalAlignment.Center };
@@ -773,8 +820,8 @@ public sealed class MainUi
             var name = Line("…", "#C3CAD6", 11.5);
             var sub = Line("", "#97A1B3", 11);
             var extra = Line("", "#97A1B3", 11);
-            var temp = Line("Température : …", "#97A1B3", 12, true, 6);
-            var link = new Hyperlink(new Run("Voir tous les détails ›")) { Foreground = Br("#7FB0FF"), TextDecorations = null, Cursor = System.Windows.Input.Cursors.Hand };
+            var temp = Line(L.T("Température : …"), "#97A1B3", 12, true, 6);
+            var link = new Hyperlink(new Run(L.T("Voir tous les détails ›"))) { Foreground = Br("#7FB0FF"), TextDecorations = null, Cursor = System.Windows.Input.Cursors.Hand };
             var p = part;
             link.Click += (_, _) => _ = ShowDetails(p, title);
             var lt = new TextBlock(link) { HorizontalAlignment = HorizontalAlignment.Center, Margin = Th(0, 8, 0, 0), FontSize = 12 };
@@ -801,7 +848,7 @@ public sealed class MainUi
         {
             var (w, h) = TempLimits(part);
             t.Text = $"🌡 {v} °C"; t.Foreground = Br(TempColor(v, w, h));
-            t.ToolTip = $"{(v >= h ? "Chaud" : v >= w ? "Tiède" : "Froid")} : tiède à partir de {w} °C, chaud à partir de {h} °C.";
+            t.ToolTip = L.F("{0} : tiède à partir de {1} °C, chaud à partir de {2} °C.", (v >= h ? L.T("Chaud") : v >= w ? L.T("Tiède") : L.T("Froid")), w, h);
         }
         else { t.Text = "🌡 n/d"; t.Foreground = Br("#6B7590"); t.ToolTip = why; }
     }
@@ -810,12 +857,12 @@ public sealed class MainUi
     {
         var win = new Window
         {
-            Title = "Détails : " + title, Owner = W, Width = 640, Height = 640, WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Background = Br("#0E1116"), Foreground = Br("#E6E9EF"), FontFamily = new FontFamily("Segoe UI"), Icon = W.Icon,
+            Title = L.T("Détails : ") + title, Owner = W, Width = 640, Height = 640, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Background = Br("#0E1116"), Foreground = Br("#E6E9EF"), FontFamily = new FontFamily(L.T("Segoe UI")), Icon = W.Icon,
         };
         var root = new StackPanel { Margin = Th(20, 16, 20, 20) };
         var head = new DockPanel { Margin = Th(0, 0, 0, 10) };
-        var refresh = new Button { Content = "Actualiser", Style = (Style)W.FindResource("Small") };
+        var refresh = new Button { Content = L.T("Actualiser"), Style = (Style)W.FindResource("Small") };
         DockPanel.SetDock(refresh, Dock.Right); head.Children.Add(refresh);
         head.Children.Add(Text(title, "#E6E9EF", 20, true));
         root.Children.Add(head);
@@ -827,10 +874,10 @@ public sealed class MainUi
         async Task Load()
         {
             body.Children.Clear();
-            body.Children.Add(Text("Lecture des informations…", "#97A1B3", 12.5));
+            body.Children.Add(Text(L.T("Lecture des informations…"), "#97A1B3", 12.5));
             List<DetailSection> sections;
             try { sections = await Task.Run(() => Hardware.Details(part, _mon)); }
-            catch (Exception ex) { body.Children.Clear(); body.Children.Add(Text("Informations indisponibles : " + ex.Message, Hot, 12.5)); return; }
+            catch (Exception ex) { body.Children.Clear(); body.Children.Add(Text(L.T("Informations indisponibles : ") + ex.Message, Hot, 12.5)); return; }
             body.Children.Clear();
             foreach (var sec in sections)
             {
@@ -858,7 +905,7 @@ public sealed class MainUi
                 card.Child = sp;
                 body.Children.Add(card);
             }
-            body.Children.Add(Text($"Relevé à {DateTime.Now:HH:mm:ss}. Le texte peut être sélectionné et copié.", "#6B7590", 11));
+            body.Children.Add(Text(L.F("Relevé à {0:HH:mm:ss}. Le texte peut être sélectionné et copié.", DateTime.Now), "#6B7590", 11));
         }
         refresh.Click += async (_, _) => await Load();
         win.Show();
@@ -871,29 +918,29 @@ public sealed class MainUi
         string E(string s) => WebUtility.HtmlEncode(s);
         var score = Checks.Score(_results);
         var sb = new StringBuilder();
-        sb.Append("<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><title>Rapport Dashboard PC</title><style>")
-          .Append("body{font-family:Segoe UI,Arial,sans-serif;background:#0E1116;color:#E6E9EF;margin:0;padding:32px;max-width:1000px}h1{margin:0 0 4px}h2{margin-top:32px;font-size:18px}")
-          .Append(".m{color:#97A1B3}table{border-collapse:collapse;width:100%}td{padding:10px;border-bottom:1px solid #242B39;vertical-align:top}.b{padding:2px 8px;border-radius:6px;font-size:12px;white-space:nowrap}")
-          .Append($".s{{font-size:56px;font-weight:700;color:{ScoreColor(score)}}}@media print{{body{{background:#fff;color:#000}}.m{{color:#555}}td{{border-color:#ccc}}}}</style></head><body>")
-          .Append($"<h1>Rapport Dashboard PC</h1><div class=\"m\">{DateTime.Now:dd/MM/yyyy HH:mm} · version {Version}</div>")
-          .Append($"<h2>Score de santé</h2><div class=\"s\">{score}<span class=\"m\" style=\"font-size:20px\"> / 100</span></div><h2>Ce PC</h2><table>");
+        sb.Append(L.T("<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><title>Rapport Dashboard PC</title><style>"))
+          .Append(L.T("body{font-family:Segoe UI,Arial,sans-serif;background:#0E1116;color:#E6E9EF;margin:0;padding:32px;max-width:1000px}h1{margin:0 0 4px}h2{margin-top:32px;font-size:18px}"))
+          .Append(L.T(".m{color:#97A1B3}table{border-collapse:collapse;width:100%}td{padding:10px;border-bottom:1px solid #242B39;vertical-align:top}.b{padding:2px 8px;border-radius:6px;font-size:12px;white-space:nowrap}"))
+          .Append(L.F(".s{{font-size:56px;font-weight:700;color:{0}}}@media print{{body{{background:#fff;color:#000}}.m{{color:#555}}td{{border-color:#ccc}}}}</style></head><body>", ScoreColor(score)))
+          .Append(L.F("<h1>Rapport Dashboard PC</h1><div class=\"m\">{0:dd/MM/yyyy HH:mm} · version {1}</div>", DateTime.Now, Version))
+          .Append(L.F("<h2>Score de santé</h2><div class=\"s\">{0}<span class=\"m\" style=\"font-size:20px\"> / 100</span></div><h2>Ce PC</h2><table>", score));
         var g = C<Grid>("InfoGrid");
         for (int i = 0; i + 1 < g.Children.Count; i += 2)
-            sb.Append($"<tr><td class=\"m\">{E(((TextBlock)g.Children[i]).Text)}</td><td>{E(((TextBlock)g.Children[i + 1]).Text)}</td></tr>");
-        sb.Append("</table><h2>Résultats de l'analyse</h2><table>");
+            sb.Append(L.F("<tr><td class=\"m\">{0}</td><td>{1}</td></tr>", E(((TextBlock)g.Children[i]).Text), E(((TextBlock)g.Children[i + 1]).Text)));
+        sb.Append(L.T("</table><h2>Résultats de l'analyse</h2><table>"));
         foreach (var r in _results.OrderBy(r => r.Level))
         {
             var li = LevelInfo[r.Level];
-            sb.Append($"<tr><td><span class=\"b\" style=\"color:{li.Fg};background:{li.Bg}\">{E(Fmt.Label(r.Level))}</span></td><td>{E(r.Cat)}</td><td><b>{E(r.Title)}</b><br><span class=\"m\">{E(r.Detail)}</span></td></tr>");
+            sb.Append(L.F("<tr><td><span class=\"b\" style=\"color:{0};background:{1}\">{2}</span></td><td>{3}</td><td><b>{4}</b><br><span class=\"m\">{5}</span></td></tr>", li.Fg, li.Bg, E(Fmt.Label(r.Level)), E(r.Cat), E(r.Title), E(r.Detail)));
         }
-        sb.Append("</table><h2>Mises à jour disponibles</h2><ul>");
+        sb.Append(L.T("</table><h2>Mises à jour disponibles</h2><ul>"));
         var upd = (_wgList ?? new()).Select(p => $"{p.Name} : {p.Version} → {p.Available}").Concat((_wuList ?? new()).Select(u => u.Title)).ToList();
-        if (upd.Count == 0) sb.Append("<li class=\"m\">Aucune mise à jour en attente (ou recherche non faite).</li>");
+        if (upd.Count == 0) sb.Append(L.T("<li class=\"m\">Aucune mise à jour en attente (ou recherche non faite).</li>"));
         foreach (var u in upd) sb.Append($"<li>{E(u)}</li>");
         sb.Append("</ul></body></html>");
         var f = System.IO.Path.Combine(AppLog.DataPath, $"rapport-{DateTime.Now:yyyyMMdd-HHmm}.html");
         File.WriteAllText(f, sb.ToString(), Encoding.UTF8);
-        AppLog.Write("Rapport créé : " + f);
+        AppLog.Write(L.T("Rapport créé : ") + f);
         Proc.Open(f);
     }
 
@@ -930,11 +977,11 @@ public sealed class MainUi
         C<Button>("BtnWuNone").Click += (_, _) => { foreach (var cb in _wuBoxes) cb.IsChecked = false; UpdateUpdCounts(); };
         C<Button>("BtnWuSettings").Click += (_, _) => Proc.Open("ms-settings:windowsupdate");
         C<Button>("BtnStoreUpd").Click += (_, _) => Proc.Open("ms-windows-store://downloadsandupdates");
-        C<Button>("BtnDefSig").Click += (_, _) => _ = Repair([new FixItem("defsig", [], "Mises à jour", Level.Info, true)], "");
+        C<Button>("BtnDefSig").Click += (_, _) => _ = Repair([new FixItem("defsig", [], L.T("Mises à jour"), Level.Info, true)], "");
         C<Button>("BtnWgUpdate").Click += (_, _) => _ = InstallWinget();
         C<Button>("BtnWuInstall").Click += (_, _) => _ = InstallWu();
 
-        C<Button>("BtnReport").Click += (_, _) => { try { ExportReport(); } catch (Exception ex) { Info("Rapport impossible : " + ex.Message, MessageBoxImage.Warning); } };
+        C<Button>("BtnReport").Click += (_, _) => { try { ExportReport(); } catch (Exception ex) { Info(L.T("Rapport impossible : ") + ex.Message, MessageBoxImage.Warning); } };
         C<Button>("BtnOpenData").Click += (_, _) => Proc.Open(AppLog.DataPath);
         C<Button>("BtnCbs").Click += (_, _) => Proc.Open(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), @"Logs\CBS\CBS.log"));
 
@@ -960,22 +1007,23 @@ public sealed class MainUi
         W.Closing += (_, e) =>
         {
             if (_closingAllowed || _captureDir != null || _current == null || !_currentModal) return;
-            if (!Confirm("Une réparation ou une installation est en cours.\nLa fermer maintenant peut laisser Windows dans un état incomplet.\n\nFermer quand même ?", MessageBoxImage.Warning)) e.Cancel = true;
+            if (!Confirm(L.T("Une réparation ou une installation est en cours.\nLa fermer maintenant peut laisser Windows dans un état incomplet.\n\nFermer quand même ?"), MessageBoxImage.Warning)) e.Cancel = true;
         };
         W.Closed += (_, _) => { opTimer.Stop(); monTimer.Stop(); _mon.Dispose(); };
 
         C<TextBlock>("TxtVersion").Text = "Version " + Version;
-        C<TextBlock>("TxtDataPath").Text = "Journal, historique et rapports : " + AppLog.DataPath;
-        AppLog.Write($"Dashboard PC {Version} (application native) démarré - Windows build {Environment.OSVersion.Version.Build}.");
+        C<TextBlock>("TxtDataPath").Text = L.T("Journal, historique et rapports : ") + AppLog.DataPath;
+        AppLog.Write(L.F("Dashboard PC {0} (application native) démarré - Windows build {1}.", Version, Environment.OSVersion.Version.Build));
         _chart = new LiveChart(C<Canvas>("CvLive"), C<Canvas>("CvAxis"), C<StackPanel>("SeriesChips"), C<TextBlock>("TxtSeriesStats"), Slots);
-        _chart.Add("Processeur", "#3B82F6"); _chart.Add("Mémoire", "#A78BFA"); _chart.Add("Carte graphique", "#34D399");
+        _chart.Add(L.T("Processeur"), "#3B82F6"); _chart.Add(L.T("Mémoire"), "#A78BFA"); _chart.Add(L.T("Carte graphique"), "#34D399");
         _netChart = new LiveChart(C<Canvas>("CvNet"), C<Canvas>("CvNetAxis"), C<StackPanel>("NetChips"), C<TextBlock>("TxtNetScale"), Slots, Fmt.Rate, autoScale: true, minScale: 125000)
-            { AllLabel = "les deux courbes" };
-        _netChart.Add("Réception", "#38BDF8"); _netChart.Add("Envoi", "#F472B6");
+            { AllLabel = L.T("les deux courbes") };
+        _netChart.Add(L.T("Réception"), "#38BDF8"); _netChart.Add(L.T("Envoi"), "#F472B6");
         _histChart = new HistoryChart(C<Canvas>("CvHist"), C<Canvas>("CvHistAxis"), C<UniformGrid>("HistStats"), C<Border>("HistDetail"), C<TextBlock>("TxtHistFirst"), C<TextBlock>("TxtHistLast"));
+        BuildLanguageChips();
         BuildGauges(); BuildInfo(); UpdateDisks(); BuildTools(); UpdateHistoryChart(); UpdateUpdCounts();
-        C<TextBlock>("TxtWgMsg").Text = "Cliquez sur « Rechercher » pour vérifier vos logiciels.";
-        C<TextBlock>("TxtWuMsg").Text = "Cliquez sur « Rechercher » pour vérifier Windows Update.";
+        C<TextBlock>("TxtWgMsg").Text = L.T("Cliquez sur « Rechercher » pour vérifier vos logiciels.");
+        C<TextBlock>("TxtWuMsg").Text = L.T("Cliquez sur « Rechercher » pour vérifier Windows Update.");
         C<TextBlock>("TxtClock").Text = DateTime.Now.ToString("dddd d MMMM · HH:mm", Fmt.Fr);
     }
 
@@ -1006,7 +1054,7 @@ public sealed class MainUi
             }
             File.WriteAllText(System.IO.Path.Combine(_captureDir!, "analyse.json"), JsonSerializer.Serialize(_results, new JsonSerializerOptions { WriteIndented = true }));
         }
-        catch (Exception ex) { AppLog.Write("Capture : " + ex.Message); }
+        catch (Exception ex) { AppLog.Write(L.T("Capture : ") + ex.Message); }
         _closingAllowed = true;
         W.Close();
     }

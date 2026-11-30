@@ -20,7 +20,7 @@ public static class Updates
 
     public static List<WinUpdate> FindWindowsUpdates(OpContext ctx)
     {
-        ctx.Set("Windows Update : recherche des mises à jour (une à plusieurs minutes)...");
+        ctx.Set(L.T("Windows Update : recherche des mises à jour (une à plusieurs minutes)..."));
         var session = NewSession();
         dynamic result = session.CreateUpdateSearcher().Search("IsInstalled=0 and IsHidden=0");
         var list = new List<WinUpdate>();
@@ -37,7 +37,7 @@ public static class Updates
     public static List<UpdateOutcome> InstallWindowsUpdates(OpContext ctx, IReadOnlyCollection<string> ids)
     {
         var session = NewSession();
-        ctx.Set("Windows Update : préparation...");
+        ctx.Set(L.T("Windows Update : préparation..."));
         dynamic result = session.CreateUpdateSearcher().Search("IsInstalled=0 and IsHidden=0");
         var todo = new List<dynamic>();
         foreach (dynamic u in result.Updates) if (ids.Contains((string)u.Identity.UpdateID)) todo.Add(u);
@@ -52,16 +52,16 @@ public static class Updates
                 dynamic coll = Activator.CreateInstance(Type.GetTypeFromProgID("Microsoft.Update.UpdateColl")!)!;
                 if (!(bool)u.EulaAccepted) u.AcceptEula();
                 coll.Add(u);
-                ctx.Set($"Téléchargement ({i + 1}/{todo.Count}) : {title}", (double)i / todo.Count);
+                ctx.Set(L.F("Téléchargement ({0}/{1}) : {2}", i + 1, todo.Count, title), (double)i / todo.Count);
                 dynamic dl = session.CreateUpdateDownloader(); dl.Updates = coll; dl.Download();
-                ctx.Set($"Installation ({i + 1}/{todo.Count}) : {title}", (i + 0.5) / todo.Count);
+                ctx.Set(L.F("Installation ({0}/{1}) : {2}", i + 1, todo.Count, title), (i + 0.5) / todo.Count);
                 dynamic inst = session.CreateUpdateInstaller(); inst.Updates = coll;
                 dynamic r = inst.Install();
                 code = (int)r.GetUpdateResult(0).ResultCode;
                 reboot = (bool)r.RebootRequired;
             }
             catch (Exception ex) { ctx.Out($"  {title} : {ex.Message}"); }
-            ctx.Out($"  {title} : {code switch { 2 => "installée", 3 => "installée avec des erreurs", 5 => "annulée", _ => "échec" }}");
+            ctx.Out($"  {title} : {code switch { 2 => L.T("installée"), 3 => L.T("installée avec des erreurs"), 5 => L.T("annulée"), _ => L.T("échec") }}");
             outcomes.Add(new UpdateOutcome((string)u.Identity.UpdateID, title, code is 2 or 3, code, reboot));
         }
         return outcomes;
@@ -84,7 +84,7 @@ public static class Updates
 
     public static List<string> FindWingetUpdates(OpContext ctx, string winget)
     {
-        ctx.Set("winget : recherche des mises à jour des logiciels...");
+        ctx.Set(L.T("winget : recherche des mises à jour des logiciels..."));
         return Proc.Run(ctx, winget, "upgrade --accept-source-agreements --disable-interactivity", Encoding.UTF8, log: false, timeoutMs: 600000).Lines;
     }
 
@@ -94,7 +94,7 @@ public static class Updates
         for (int i = 0; i < packages.Count; i++)
         {
             var p = packages[i];
-            ctx.Set($"Mise à jour ({i + 1}/{packages.Count}) : {p.Name}", (double)i / packages.Count);
+            ctx.Set(L.F("Mise à jour ({0}/{1}) : {2}", i + 1, packages.Count, p.Name), (double)i / packages.Count);
             var r = Proc.Run(ctx, winget, $"upgrade --id \"{p.Id}\" --exact --silent --accept-package-agreements --accept-source-agreements --disable-interactivity", Encoding.UTF8);
             res.Add(new UpdateOutcome(p.Id, p.Name, r.Code == 0, r.Code, false));
         }

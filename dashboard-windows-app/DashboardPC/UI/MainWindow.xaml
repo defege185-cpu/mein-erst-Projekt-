@@ -164,6 +164,7 @@
     <Border Grid.Row="0" Padding="24,16,24,6">
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+          <StackPanel x:Name="LangChips" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0"/>
           <Border x:Name="HeadBadge" VerticalAlignment="Center" Background="#1B2130" CornerRadius="10" Padding="12,5" Margin="0,0,10,0">
             <TextBlock x:Name="TxtHeadScore" Foreground="#97A1B3" FontSize="12" Text="Santé : analyse en attente"/>
           </Border>
