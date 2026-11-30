@@ -830,16 +830,24 @@ public sealed class MainUi
             grid.Children.Add(sp);
             _gauges[part] = new Gauge(arc, val, name, sub, extra, temp);
         }
-        Task.Run(Hardware.Summaries).ContinueWith(t =>
+        // Lecture du matériel en arrière-plan, puis affichage par le fil de l'interface
+        // (la fenêtre n'est pas encore ouverte ici : pas de contexte de synchronisation utilisable).
+        var dispatcher = W.Dispatcher;
+        Task.Run(() =>
         {
-            if (t.Result == null) return;
-            foreach (var (part, sum) in t.Result)
+            Dictionary<Part, PartSummary>? sums = null;
+            try { sums = Hardware.Summaries(); } catch (Exception ex) { AppLog.Write("Matériel : " + ex.Message); }
+            if (sums == null) return;
+            dispatcher.BeginInvoke(() =>
             {
-                var g = _gauges[part];
-                g.Name.Text = sum.Name; g.Sub.Text = sum.Sub;
-                g.Name.ToolTip = sum.Name;
-            }
-        }, TaskScheduler.FromCurrentSynchronizationContext());
+                foreach (var (part, sum) in sums)
+                {
+                    var g = _gauges[part];
+                    g.Name.Text = sum.Name; g.Sub.Text = sum.Sub;
+                    g.Name.ToolTip = sum.Name;
+                }
+            });
+        });
     }
 
     private void SetTemp(Part part, int? temp, string why)
