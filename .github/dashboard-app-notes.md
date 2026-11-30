@@ -9,6 +9,8 @@ Paramètres > Applications.
 Si Windows affiche « Windows a protégé votre ordinateur » : **Informations complémentaires → Exécuter quand même**
 (normal pour un programme qui n'est pas signé). Windows demande ensuite l'autorisation administrateur : répondez **Oui**.
 
+**🎬 Vidéo de démonstration** (4K, anglais, sous-titres) : `DashboardPC-demo-4K.mp4` ci-dessous (sous-titres aussi dans `DashboardPC-demo-4K.en.srt`).
+
 ### Contenu
 - Tableau de bord graphique en direct : score de santé, jauges, courbes d'activité et du réseau, disques, historique.
 - Analyse automatique d'une vingtaine de points de Windows (lecture seule) et réparations avec confirmation

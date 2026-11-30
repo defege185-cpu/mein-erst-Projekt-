@@ -55,6 +55,13 @@ Téléchargement : https://github.com/defege185-cpu/mein-erst-Projekt-/releases/
 
 # Dashboard PC (Windows 11 / 10)
 
+[![Dashboard PC – demo](dashboard-windows-app/docs/video/preview.gif)](https://github.com/defege185-cpu/mein-erst-Projekt-/releases/download/dashboard-app-v2.4.0/DashboardPC-demo-4K.mp4)
+
+▶ [Vidéo de démonstration 4K en anglais avec sous-titres (77 s)](https://github.com/defege185-cpu/mein-erst-Projekt-/releases/download/dashboard-app-v2.4.0/DashboardPC-demo-4K.mp4)
+· Téléchargement : [DashboardPC-Setup-2.4.0.exe](https://github.com/defege185-cpu/mein-erst-Projekt-/releases/download/dashboard-app-v2.4.0/DashboardPC-Setup-2.4.0.exe)
+ou [version portable](https://github.com/defege185-cpu/mein-erst-Projekt-/releases/download/dashboard-app-v2.4.0/DashboardPC-2.4.0-portable.exe)
+([page de la version](https://github.com/defege185-cpu/mein-erst-Projekt-/releases/tag/dashboard-app-v2.4.0)). Langues : français, anglais, allemand.
+
 Tableau de bord graphique en direct
 (score de santé, jauges, courbes d'activité et du réseau, disques, historique), **analyse automatique** d'une vingtaine de
 points de Windows et **réparations avec confirmation** (DISM, SFC, chkdsk, réseau, horloge, pilotes, Defender...),
