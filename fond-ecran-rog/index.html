@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Fond d'écran ROG</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+/*
+  Fond d'écran animé en particules.
+  Ordre : sphère -> explosion -> symboles (carré, triangle, croix, cercle)
+          -> explosion -> « ROG » -> explosion -> « REPUBLIC OF GAMES » -> explosion -> sphère…
+  Paramètres d'URL :
+    ?capture=1      rendu image par image (pour fabriquer la vidéo), pas d'animation automatique
+    ?n=8000         nombre de particules
+*/
+(() => {
+  const params = new URLSearchParams(location.search);
+  const CAPTURE = params.has('capture');
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+
+  // ---------- générateur aléatoire reproductible ----------
+  let seed = 1234567;
+  const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+
+  // ---------- chronologie (secondes) ----------
+  const T = 1.8; // durée d'une transition
+  const STATES = [
+    { name: 'sphere',  hold: 4.2 },
+    { name: 'scatter', hold: 0.8 },
+    { name: 'symbols', hold: 3.6 },
+    { name: 'scatter', hold: 0.8 },
+    { name: 'rog',     hold: 3.6 },
+    { name: 'scatter', hold: 0.8 },
+    { name: 'rep',     hold: 4.0 },
+    { name: 'scatter', hold: 0.8 },
+  ];
+  let acc = 0;
+  for (const s of STATES) { s.start = acc; acc += T + s.hold; }
+  const LOOP = acc;           // durée totale d'une boucle
+  const START = T;            // on commence sur la sphère déjà formée
+  const TAU = Math.PI * 2;
+  const W0 = TAU / LOOP;      // pulsation de base : tout boucle parfaitement
+
+  // ---------- particules ----------
+  let W = 0, H = 0, DPR = 1, N = 0;
+  let P = null;               // données par particule
+  let targets = {};           // positions cibles par forme (x,y,z)
+  let img = null, buf32 = null, data = null;
+
+  function makeParticles() {
+    const area = W * H;
+    N = +params.get('n') || Math.round(Math.min(8000, Math.max(4000, area / 65)));
+    seed = 1234567;
+    P = {
+      delay: new Float32Array(N), bright: new Float32Array(N), big: new Uint8Array(N),
+      sx: new Float32Array(N), sy: new Float32Array(N), sz: new Float32Array(N),
+      ph1: new Float32Array(N), ph2: new Float32Array(N), ph3: new Float32Array(N),
+      tw: new Float32Array(N),
+    };
+    for (let i = 0; i < N; i++) {
+      P.delay[i] = rnd();
+      P.bright[i] = 0.45 + 0.55 * Math.pow(rnd(), 0.7);
+      P.big[i] = rnd() < 0.08 ? 1 : 0;
+      P.sx[i] = (rnd() - 0.5) * W * 1.35;
+      P.sy[i] = (rnd() - 0.5) * H * 1.25;
+      P.sz[i] = (rnd() - 0.5) * Math.max(W, H) * 1.2;
+      P.ph1[i] = rnd() * TAU; P.ph2[i] = rnd() * TAU; P.ph3[i] = rnd() * TAU;
+      P.tw[i] = 1 + Math.floor(rnd() * 6);
+    }
+  }
+
+  // Échantillonne les pixels allumés d'un dessin et en fait des cibles 3D.
+  function sample(draw, depth) {
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.strokeStyle = '#fff';
+    g.lineJoin = 'miter'; g.lineCap = 'butt';
+    draw(g);
+    const d = g.getImageData(0, 0, W, H).data;
+    const pts = [];
+    const step = Math.max(1, Math.round(Math.sqrt(W * H) / 520));
+    for (let y = 0; y < H; y += step)
+      for (let x = 0; x < W; x += step)
+        if (d[(y * W + x) * 4] > 128) pts.push(x, y);
+    const n = pts.length / 2;
+    const out = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) {
+      const k = Math.floor(rnd() * n);
+      out[i * 3]     = pts[k * 2]     - W / 2 + (rnd() - 0.5) * step;
+      out[i * 3 + 1] = pts[k * 2 + 1] - H / 2 + (rnd() - 0.5) * step;
+      out[i * 3 + 2] = (rnd() - 0.5) * depth;
+    }
+    return out;
+  }
+
+  function fitFont(g, text, maxW, maxH, weight) {
+    let size = maxH;
+    g.font = `${weight} ${size}px "Inter Display", "Arial Black", "Helvetica Neue", Arial, sans-serif`;
+    const w = g.measureText(text).width;
+    if (w > maxW) size *= maxW / w;
+    g.font = `${weight} ${size}px "Inter Display", "Arial Black", "Helvetica Neue", Arial, sans-serif`;
+    return size;
+  }
+
+  function buildTargets() {
+    const m = Math.min(W, H);
+    const portrait = H > W * 1.15;
+
+    // Sphère : répartition de Fibonacci, un peu plus dense sur le bord grâce à la projection
+    const R = m * 0.36;
+    const sph = new Float32Array(N * 3);
+    const ga = Math.PI * (3 - Math.sqrt(5));
+    for (let i = 0; i < N; i++) {
+      const y = 1 - (i + 0.5) / N * 2;
+      const r = Math.sqrt(1 - y * y);
+      const th = ga * i;
+      const jit = 1 + (rnd() - 0.5) * 0.035;
+      sph[i * 3]     = Math.cos(th) * r * R * jit;
+      sph[i * 3 + 1] = y * R * jit;
+      sph[i * 3 + 2] = Math.sin(th) * r * R * jit;
+    }
+    // mélange pour que les particules ne voyagent pas « en rangées »
+    const order = Array.from({ length: N }, (_, i) => i);
+    for (let i = N - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+    const sphS = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) { const o = order[i]; sphS[i*3]=sph[o*3]; sphS[i*3+1]=sph[o*3+1]; sphS[i*3+2]=sph[o*3+2]; }
+    targets.sphere = sphS;
+
+    // Symboles : carré, triangle, croix, cercle
+    targets.symbols = sample(g => {
+      const s = portrait ? m * 0.3 : Math.min(W * 0.17, H * 0.32);
+      const lw = s * 0.12;
+      g.lineWidth = lw;
+      let pos;
+      if (portrait) {
+        const dx = s * 0.68, dy = s * 0.72;
+        pos = [[-dx, -dy], [dx, -dy], [-dx, dy], [dx, dy]];
+      } else {
+        const gap = s * 1.35;
+        pos = [[-1.5 * gap, 0], [-0.5 * gap, 0], [0.5 * gap, 0], [1.5 * gap, 0]];
+      }
+      const cx = W / 2, cy = H / 2, h = s / 2 - lw / 2;
+      // carré
+      g.strokeRect(cx + pos[0][0] - h, cy + pos[0][1] - h, 2 * h, 2 * h);
+      // triangle
+      g.beginPath();
+      const tx = cx + pos[1][0], ty = cy + pos[1][1] + s * 0.06;
+      g.moveTo(tx, ty - h * 1.05);
+      g.lineTo(tx + h * 1.1, ty + h * 0.85);
+      g.lineTo(tx - h * 1.1, ty + h * 0.85);
+      g.closePath(); g.stroke();
+      // croix
+      const xx = cx + pos[2][0], xy = cy + pos[2][1], xh = h * 0.92;
+      g.beginPath();
+      g.moveTo(xx - xh, xy - xh); g.lineTo(xx + xh, xy + xh);
+      g.moveTo(xx + xh, xy - xh); g.lineTo(xx - xh, xy + xh);
+      g.stroke();
+      // cercle
+      g.beginPath(); g.arc(cx + pos[3][0], cy + pos[3][1], h, 0, TAU); g.stroke();
+    }, m * 0.05);
+
+    // ROG
+    targets.rog = sample(g => {
+      fitFont(g, 'ROG', W * 0.86, portrait ? W * 0.42 : H * 0.42, 900);
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('ROG', W / 2, H / 2);
+    }, m * 0.06);
+
+    // REPUBLIC OF GAMES
+    targets.rep = sample(g => {
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      if (portrait) {
+        const s1 = fitFont(g, 'REPUBLIC', W * 0.86, W * 0.24, 900);
+        g.fillText('REPUBLIC', W / 2, H / 2 - s1 * 0.42 - s1 * 0.3);
+        fitFont(g, 'OF GAMES', W * 0.86, s1, 900);
+        g.fillText('OF GAMES', W / 2, H / 2 + s1 * 0.42 + s1 * 0.3);
+        // fine ligne de séparation
+        g.fillRect(W / 2 - W * 0.12, H / 2 - s1 * 0.035, W * 0.24, Math.max(2, s1 * 0.07));
+      } else {
+        fitFont(g, 'REPUBLIC OF GAMES', W * 0.86, H * 0.2, 900);
+        g.fillText('REPUBLIC OF GAMES', W / 2, H / 2);
+      }
+    }, m * 0.05);
+  }
+
+  // ---------- position d'une particule dans un état ----------
+  const tmp = new Float32Array(3);
+  function stateAt(name, i, t) {
+    const a = W0 * t;
+    if (name === 'scatter') {
+      tmp[0] = P.sx[i] + Math.sin(a * 2 + P.ph1[i]) * W * 0.05;
+      tmp[1] = P.sy[i] + Math.sin(a * 3 + P.ph2[i]) * H * 0.04;
+      tmp[2] = P.sz[i] + Math.sin(a * 2 + P.ph3[i]) * W * 0.08;
+      return tmp;
+    }
+    const tg = targets[name];
+    let x = tg[i * 3], y = tg[i * 3 + 1], z = tg[i * 3 + 2];
+    let ry, rx;
+    if (name === 'sphere') { ry = a * 2; rx = -0.35; }           // 2 tours par boucle
+    else { ry = Math.sin(a * 3) * 0.32; rx = Math.sin(a * 2) * 0.08; }
+    // petit frémissement
+    const f = Math.min(W, H) * 0.0025;
+    x += Math.sin(a * 7 + P.ph1[i]) * f; y += Math.sin(a * 9 + P.ph2[i]) * f;
+    const cy = Math.cos(ry), sy = Math.sin(ry);
+    let x1 = x * cy + z * sy, z1 = -x * sy + z * cy;
+    const cx = Math.cos(rx), sx = Math.sin(rx);
+    tmp[0] = x1; tmp[1] = y * cx - z1 * sx; tmp[2] = y * sx + z1 * cx;
+    return tmp;
+  }
+
+  const easeInOut = p => p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+  const easeOutExpo = p => p >= 1 ? 1 : 1 - Math.pow(2, -9 * p);
+
+  // ---------- rendu ----------
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = Math.max(1, Math.round(innerWidth));
+    H = Math.max(1, Math.round(innerHeight));
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    img = ctx.createImageData(canvas.width, canvas.height);
+    data = img.data;
+    buf32 = new Uint32Array(data.buffer);
+    makeParticles();
+    buildTargets();
+  }
+
+  function add(px, py, v, cw) {
+    const k = (py * cw + px) * 4;
+    data[k] += v; data[k + 1] += v; data[k + 2] += v * 1.06;
+  }
+
+  function renderAt(tAbs) {
+    const t = ((tAbs % LOOP) + LOOP) % LOOP;
+    let k = STATES.length - 1;
+    for (let j = 0; j < STATES.length; j++) if (t >= STATES[j].start) k = j;
+    const cur = STATES[k], prev = STATES[(k - 1 + STATES.length) % STATES.length];
+    const local = t - cur.start;
+    const inTrans = local < T;
+    const p = local / T;
+    const exploding = cur.name === 'scatter';
+
+    const cw = canvas.width, ch = canvas.height;
+    buf32.fill(0xff000000);
+    const D = Math.max(W, H) * 1.6;
+    const s = DPR, ox = cw / 2, oy = ch / 2;
+    const m = Math.min(W, H);
+    const dot = Math.max(1.3, 1.15 * DPR);
+
+    for (let i = 0; i < N; i++) {
+      let x, y, z;
+      const b = stateAt(cur.name, i, t);
+      x = b[0]; y = b[1]; z = b[2];
+      if (inTrans) {
+        // délai individuel : la forme se dessine/s'éparpille progressivement
+        const spread = exploding ? 0.25 : 0.45;
+        let q = (p - P.delay[i] * spread) / (1 - spread);
+        q = q < 0 ? 0 : q > 1 ? 1 : q;
+        const e = exploding ? easeOutExpo(q) : easeInOut(q);
+        if (e < 1) {
+          const bx = x, by = y, bz = z;
+          const a = stateAt(prev.name, i, t);
+          x = a[0] + (bx - a[0]) * e;
+          y = a[1] + (by - a[1]) * e;
+          z = a[2] + (bz - a[2]) * e;
+          // léger tourbillon pendant le trajet
+          const sw = Math.sin(e * Math.PI) * m * 0.06;
+          x += Math.sin(P.ph1[i] + e * 3) * sw;
+          y += Math.cos(P.ph2[i] + e * 3) * sw;
+        }
+      }
+      const pr = D / (D + z);
+      const X = ox + x * pr * s, Y = oy + y * pr * s;
+
+      // luminosité : profondeur + scintillement
+      let lum = P.bright[i] * Math.min(1.25, pr * pr);
+      lum *= 0.82 + 0.18 * Math.sin(W0 * t * P.tw[i] * 6 + P.ph3[i]);
+      if (cur.name === 'sphere' && !inTrans) lum *= 0.55 + 0.45 * Math.min(1, pr * 1.1);
+      const v = 250 * lum;
+
+      // point carré anti-crénelé de largeur « r » pixels écran
+      const r = dot * (P.big[i] ? 1.7 : 1) * Math.min(1.4, pr);
+      const x0 = X - r / 2, x1 = X + r / 2, y0 = Y - r / 2, y1 = Y + r / 2;
+      if (x0 < 0 || y0 < 0 || x1 >= cw - 1 || y1 >= ch - 1) continue;
+      for (let py = y0 | 0; py < y1; py++) {
+        const wy = Math.min(y1, py + 1) - Math.max(y0, py);
+        for (let px = x0 | 0; px < x1; px++) {
+          const wx = Math.min(x1, px + 1) - Math.max(x0, px);
+          add(px, py, v * wx * wy, cw);
+        }
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+
+  resize();
+  window.__wallpaper = { renderAt: t => renderAt(START + t), LOOP, START };
+
+  if (!CAPTURE) {
+    let t0 = performance.now();
+    const loop = now => { renderAt(START + (now - t0) / 1000); requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+    let rt;
+    addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(resize, 150); });
+  } else {
+    renderAt(START);
+  }
+})();
+</script>
+</body>
+</html>

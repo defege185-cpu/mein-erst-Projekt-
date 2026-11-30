@@ -50,3 +50,13 @@ Aucune application ne détecte 100 % des caméras ou micros. Des fausses alertes
 Application séparée dans le dossier [`optimiseur-windows`](optimiseur-windows/README.md) : optimise Windows pour
 les jeux et le télétravail sans surchauffe, retire les applications inutiles, chaque changement coché, confirmé et annulable.
 Téléchargement : https://github.com/defege185-cpu/mein-erst-Projekt-/releases/latest — puis double-clic sur `Lancer-Optimiseur.bat`. Langues : français, anglais, allemand.
+
+---
+
+# Fond d'écran animé ROG (particules)
+
+Animation en particules qui boucle sans fin (33 s) : sphère → symboles □ △ ✕ ○ → « ROG » → « REPUBLIC OF GAMES » → sphère…
+
+- Vidéo pour téléphone (1080 × 2340) : [`fond-ecran-rog/fond-ecran-rog.mp4`](fond-ecran-rog/fond-ecran-rog.mp4)
+- Version animée en direct dans le navigateur : [`fond-ecran-rog/index.html`](fond-ecran-rog/index.html)
+  (avec GitHub Pages : `https://<votre-nom>.github.io/<dépôt>/fond-ecran-rog/`)
