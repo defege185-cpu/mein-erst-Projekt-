@@ -1295,18 +1295,73 @@ public sealed class MainUi
 
     private CmdDef[] _commands = [];
 
+    private string _shell = "cmd";
+    private Dictionary<string, CmdDef[]> _shells = new();
+
     private void BuildTerminal()
     {
         ConsoleWrite("Microsoft Windows [" + Environment.OSVersion.Version + "]");
         ConsoleWrite(L.T("Les commandes lancées depuis la liste s'affichent ici."));
         ConsoleWrite("");
-        _commands = Commands.All();
+        _shells = new() { ["cmd"] = Commands.All(), ["ps"] = Commands.PowerShell(), ["run"] = Commands.RunDialog() };
+        _commands = _shells["cmd"];
         var search = C<TextBox>("TxtCmdSearch");
         search.TextChanged += (_, _) => FillCommands(search.Text);
-        FillCommands("");
-        C<Button>("BtnCmd").Click += (_, _) => { try { Commands.OpenCmd(); } catch (Exception ex) { Info(ex.Message, MessageBoxImage.Warning); } };
-        C<Button>("BtnCmdAdmin").Click += (_, _) => { try { Commands.OpenCmdAdmin(); } catch (Exception ex) { Info(ex.Message, MessageBoxImage.Warning); } };
+        SelectShell("cmd");
+        void Safe(Action a) { try { a(); } catch (Exception ex) { Info(ex.Message, MessageBoxImage.Warning); } }
+        C<Button>("BtnCmd").Click += (_, _) => Safe(Commands.OpenCmd);
+        C<Button>("BtnCmdAdmin").Click += (_, _) => Safe(() => Commands.OpenCmdAdmin());
+        C<Button>("BtnPs").Click += (_, _) => Safe(() => Commands.OpenPowerShell());
+        C<Button>("BtnRunDlg").Click += (_, _) => Safe(Commands.OpenRunDialog);
         C<Button>("BtnConsoleClear").Click += (_, _) => C<TextBox>("TxtConsole").Clear();
+    }
+
+    /// <summary>Choix entre CMD, PowerShell et la fenêtre Exécuter : textes, boutons et liste adaptés.</summary>
+    private void SelectShell(string shell)
+    {
+        _shell = shell;
+        _commands = _shells[shell];
+        var chips = C<StackPanel>("ShellChips");
+        chips.Children.Clear();
+        foreach (var (id, label) in new[] { ("cmd", "CMD"), ("ps", "PowerShell"), ("run", L.T("Exécuter (Win+R)")) })
+        {
+            bool on = id == shell;
+            var b = new Border
+            {
+                Child = new TextBlock { Text = $"{label}  ({_shells[id].Length})", FontSize = 13, FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal, Foreground = Br(on ? "#FFFFFF" : "#C3CAD6") },
+                Padding = Th(14, 7, 14, 7), Margin = Th(0, 0, 8, 0), CornerRadius = new CornerRadius(16), Cursor = System.Windows.Input.Cursors.Hand,
+                Background = Br(on ? "#22345A" : "#1B2130"), BorderBrush = Br(on ? "#2F6FED" : "#2A3242"), BorderThickness = new Thickness(1),
+            };
+            var sid = id;
+            b.MouseLeftButtonUp += (_, _) => SelectShell(sid);
+            chips.Children.Add(b);
+        }
+        var (title, p1, p2, help, console) = shell switch
+        {
+            "ps" => (L.T("Qu'est-ce que PowerShell ?"),
+                L.T("PowerShell est l'outil de commandes moderne de Windows : plus puissant que CMD, il donne des informations détaillées et bien présentées (disques, réseau, sécurité, programmes...)."),
+                L.T("Comme pour CMD, la version administrateur est nécessaire pour les commandes qui vérifient ou modifient Windows. Les commandes ci-dessous sont prêtes à l'emploi : rien à taper."),
+                L.T("« Exécuter » lance la commande ici, en administrateur, et affiche le résultat à droite. « Dans PowerShell » l'ouvre dans une vraie fenêtre PowerShell administrateur."),
+                L.T("Administrateur : Windows PowerShell")),
+            "run" => (L.T("Qu'est-ce que la fenêtre Exécuter ?"),
+                L.T("La fenêtre Exécuter (touches Windows + R) ouvre directement un outil de Windows en tapant son nom court, par exemple services.msc. C'est le chemin le plus rapide vers les outils d'administration."),
+                L.T("Les raccourcis ci-dessous ouvrent ces outils en un clic. Ils ne modifient rien par eux-mêmes : vous faites ensuite vos réglages dans la fenêtre de Windows."),
+                L.T("« Ouvrir » lance l'outil de Windows. « Copier » copie son nom pour le taper dans Win+R."),
+                L.T("Administrateur : Invite de commandes")),
+            _ => (L.T("Qu'est-ce que CMD ?"),
+                L.T("CMD (« Invite de commandes ») est la fenêtre noire de Windows où l'on tape des commandes texte. Elle permet de lancer des outils de Windows qui n'ont pas toujours de bouton dans les Paramètres."),
+                L.T("CMD administrateur est la même fenêtre avec les droits administrateur : elle est nécessaire pour les commandes qui vérifient ou modifient Windows (DISM, SFC...). Windows demande alors votre accord. Une commande mal tapée en administrateur peut modifier le système : utilisez de préférence les boutons ci-dessous."),
+                L.T("« Exécuter » lance la commande ici, en administrateur, et affiche le résultat à droite. « Dans CMD » l'ouvre dans une vraie fenêtre CMD administrateur."),
+                L.T("Administrateur : Invite de commandes")),
+        };
+        C<TextBlock>("TxtShellTitle").Text = title; C<TextBlock>("TxtShellP1").Text = p1; C<TextBlock>("TxtShellP2").Text = p2;
+        C<TextBlock>("TxtShellHelp").Text = help;
+        if (_current == null || !_current.Name.StartsWith("CMD : ")) C<TextBlock>("TxtConsoleTitle").Text = console;
+        C<Button>("BtnCmd").Visibility = shell == "cmd" ? Visibility.Visible : Visibility.Collapsed;
+        C<Button>("BtnCmdAdmin").Visibility = shell == "cmd" ? Visibility.Visible : Visibility.Collapsed;
+        C<Button>("BtnPs").Visibility = shell == "ps" ? Visibility.Visible : Visibility.Collapsed;
+        C<Button>("BtnRunDlg").Visibility = shell == "run" ? Visibility.Visible : Visibility.Collapsed;
+        FillCommands(C<TextBox>("TxtCmdSearch").Text);
     }
 
     /// <summary>Affiche les commandes par catégorie, filtrées par la recherche.</summary>
@@ -1343,7 +1398,7 @@ public sealed class MainUi
         sp.Children.Add(new Border
         {
             Background = Br("#05070A"), CornerRadius = new CornerRadius(6), Padding = Th(10, 6, 10, 6), Margin = Th(0, 8, 0, 6),
-            Child = new TextBlock { Text = "> " + c.Cmd, FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = 12.5, Foreground = Br("#C7F0D2"), TextWrapping = TextWrapping.Wrap },
+            Child = new TextBlock { Text = (c.Shell switch { "ps" => "PS> ", "run" => "Win+R ▸ ", _ => "> " }) + c.Cmd, FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = 12.5, Foreground = Br("#C7F0D2"), TextWrapping = TextWrapping.Wrap },
         });
         sp.Children.Add(Text(c.What, "#AEB6C6", 12.5));
         if (c.Warning != null) sp.Children.Add(Text("⚠ " + c.Warning, "#FBBF24", 12, false, Th(0, 4, 0, 0)));
@@ -1351,7 +1406,13 @@ public sealed class MainUi
         var run = new Button { Content = c.Gui ? L.T("Ouvrir") : L.T("Exécuter"), Style = (Style)W.FindResource("Small"), Background = Br("#2F6FED") };
         run.Click += (_, _) => _ = RunCommand(c);
         btns.Children.Add(run);
-        if (!c.Gui)
+        if (c.Shell == "ps")
+        {
+            var inPs = new Button { Content = L.T("Dans PowerShell"), Style = (Style)W.FindResource("Small"), ToolTip = L.T("Ouvrir une fenêtre PowerShell administrateur qui lance cette commande") };
+            inPs.Click += (_, _) => { try { Commands.OpenPowerShell(c.Cmd); AppLog.Write("PowerShell : " + c.Cmd); } catch (Exception ex) { Info(ex.Message, MessageBoxImage.Warning); } };
+            btns.Children.Add(inPs);
+        }
+        else if (!c.Gui)
         {
             var full = System.IO.Path.GetFileNameWithoutExtension(c.Exe) + (c.Args != "" ? " " + c.Args : "");
             var inCmd = new Button { Content = L.T("Dans CMD"), Style = (Style)W.FindResource("Small"), ToolTip = L.T("Ouvrir une fenêtre CMD administrateur qui lance cette commande") };
@@ -1370,22 +1431,33 @@ public sealed class MainUi
     {
         if (c.Gui)
         {
-            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(c.Exe, c.Args) { UseShellExecute = true }); AppLog.Write(L.T("Ouverture : ") + c.Cmd); }
+            try
+            {
+                if (c.Shell == "run") Commands.RunTarget(c.Exe);
+                else System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(c.Exe, c.Args) { UseShellExecute = true });
+                AppLog.Write(L.T("Ouverture : ") + c.Cmd);
+            }
             catch (Exception ex) { Info(ex.Message, MessageBoxImage.Warning); }
             return;
         }
         if (c.Warning != null && !Confirm(L.F("Lancer la commande :\n\n   {0}\n\n{1}\n\n{2}\n\nDurée : {3}. Continuer ?", c.Cmd, c.What, c.Warning, c.Duration), MessageBoxImage.Warning))
             return;
         var status = C<TextBlock>("TxtConsoleStatus");
-        ConsoleWrite(Environment.SystemDirectory + "> " + c.Cmd);
+        C<TextBlock>("TxtConsoleTitle").Text = c.Shell == "ps" ? L.T("Administrateur : Windows PowerShell") : L.T("Administrateur : Invite de commandes");
+        ConsoleWrite((c.Shell == "ps" ? "PS " + Environment.SystemDirectory + "> " : Environment.SystemDirectory + "> ") + c.Cmd);
         var (res, err) = await RunOp("CMD : " + c.Cmd, false, "cmd", ctx =>
         {
-            ctx.OnLine = line =>
+            bool lastEmpty = false;
+            ctx.OnRaw = line =>
             {
-                var l = line.StartsWith("  ") ? line[2..] : line;
-                if (l.StartsWith("> ")) return;
-                if (l.Contains('%') && l.Length < 70 && System.Text.RegularExpressions.Regex.IsMatch(l, @"\d\s?%")) return;   // progression : affichée en bas
-                W.Dispatcher.BeginInvoke(() => ConsoleWrite(l));
+                var t = line.Trim();
+                // barres et lignes de progression (sfc, dism, chkdsk, defrag) : affichées en bas, pas dans la console
+                if (t.Length > 0 && t.Length < 120 && (
+                        System.Text.RegularExpressions.Regex.IsMatch(t, @"^[\[\]=\s\d.,%|/\\-]+$") && t.Contains('=')
+                     || System.Text.RegularExpressions.Regex.IsMatch(t, @"^[\p{L}\s]{3,30}:?\s*\d+([.,]\d+)?\s?%\s*[\p{L}\s.]{0,30}$")
+                     || System.Text.RegularExpressions.Regex.IsMatch(t, @"ETA:|\d+\s?%;"))) return;
+                if (t.Length == 0) { if (lastEmpty) return; lastEmpty = true; } else lastEmpty = false;
+                W.Dispatcher.BeginInvoke(() => ConsoleWrite(line));
             };
             return Proc.Run(ctx, c.Exe, c.Args, c.Enc);
         });

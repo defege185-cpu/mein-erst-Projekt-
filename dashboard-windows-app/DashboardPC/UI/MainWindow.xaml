@@ -462,24 +462,27 @@
       </TabItem>
 
       <!-- ===================== TERMINAL CMD ===================== -->
-      <TabItem Header="Terminal CMD">
+      <TabItem Header="Terminal">
         <Grid Margin="0,0,0,8">
           <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
           <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto">
             <StackPanel>
               <Border Style="{StaticResource Card}">
                 <StackPanel>
-                  <TextBlock Text="Qu'est-ce que CMD ?" Style="{StaticResource H2}"/>
-                  <TextBlock Style="{StaticResource Para}" Text="CMD (« Invite de commandes ») est la fenêtre noire de Windows où l'on tape des commandes texte. Elle permet de lancer des outils de Windows qui n'ont pas toujours de bouton dans les Paramètres."/>
-                  <TextBlock Style="{StaticResource Para}" Text="CMD administrateur est la même fenêtre avec les droits administrateur : elle est nécessaire pour les commandes qui vérifient ou modifient Windows (DISM, SFC...). Windows demande alors votre accord. Une commande mal tapée en administrateur peut modifier le système : utilisez de préférence les boutons ci-dessous."/>
+                  <StackPanel x:Name="ShellChips" Orientation="Horizontal" Margin="0,0,0,14"/>
+                  <TextBlock x:Name="TxtShellTitle" Text="Qu'est-ce que CMD ?" Style="{StaticResource H2}"/>
+                  <TextBlock x:Name="TxtShellP1" Style="{StaticResource Para}" Text="CMD (« Invite de commandes ») est la fenêtre noire de Windows où l'on tape des commandes texte. Elle permet de lancer des outils de Windows qui n'ont pas toujours de bouton dans les Paramètres."/>
+                  <TextBlock x:Name="TxtShellP2" Style="{StaticResource Para}" Text="CMD administrateur est la même fenêtre avec les droits administrateur : elle est nécessaire pour les commandes qui vérifient ou modifient Windows (DISM, SFC...). Windows demande alors votre accord. Une commande mal tapée en administrateur peut modifier le système : utilisez de préférence les boutons ci-dessous."/>
                   <WrapPanel Margin="0,4,0,0">
                     <Button x:Name="BtnCmd" Content="Ouvrir CMD"/>
                     <Button x:Name="BtnCmdAdmin" Style="{StaticResource Accent}" Content="Ouvrir CMD administrateur"/>
+                    <Button x:Name="BtnPs" Style="{StaticResource Accent}" Content="Ouvrir PowerShell administrateur" Visibility="Collapsed"/>
+                    <Button x:Name="BtnRunDlg" Style="{StaticResource Accent}" Content="Ouvrir la fenêtre Exécuter (Win+R)" Visibility="Collapsed"/>
                   </WrapPanel>
                 </StackPanel>
               </Border>
               <TextBlock Text="Commandes utiles" Style="{StaticResource H2}" Margin="12,8,0,4"/>
-              <TextBlock Style="{StaticResource Label}" Margin="12,0,8,8" TextWrapping="Wrap" Text="« Exécuter » lance la commande ici, en administrateur, et affiche le résultat à droite. « Dans CMD » l'ouvre dans une vraie fenêtre CMD administrateur."/>
+              <TextBlock x:Name="TxtShellHelp" Style="{StaticResource Label}" Margin="12,0,8,8" TextWrapping="Wrap" Text="« Exécuter » lance la commande ici, en administrateur, et affiche le résultat à droite. « Dans CMD » l'ouvre dans une vraie fenêtre CMD administrateur."/>
               <Border Margin="8,0,8,10" Background="#0A0C10" BorderBrush="#2A3242" BorderThickness="1" CornerRadius="8" Padding="10,2">
                 <DockPanel>
                   <TextBlock Text="🔍" VerticalAlignment="Center" Foreground="#6B7590" Margin="0,0,8,0"/>
@@ -498,7 +501,7 @@
                   <Button x:Name="BtnConsoleClear" DockPanel.Dock="Right" Style="{StaticResource Small}" Margin="0" Content="Effacer"/>
                   <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Ellipse Width="10" Height="10" Fill="#EF4444" Margin="0,0,6,0"/><Ellipse Width="10" Height="10" Fill="#FBBF24" Margin="0,0,6,0"/><Ellipse Width="10" Height="10" Fill="#5BD48A" Margin="0,0,12,0"/>
-                    <TextBlock Text="Administrateur : Invite de commandes" Foreground="#C3CAD6" FontSize="12.5"/>
+                    <TextBlock x:Name="TxtConsoleTitle" Text="Administrateur : Invite de commandes" Foreground="#C3CAD6" FontSize="12.5"/>
                   </StackPanel>
                 </DockPanel>
               </Border>

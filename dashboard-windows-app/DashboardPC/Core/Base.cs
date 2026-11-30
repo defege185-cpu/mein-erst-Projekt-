@@ -49,6 +49,8 @@ public sealed class OpContext(string name)
     }
     /// <summary>Reçoit aussi chaque ligne (console de l'onglet Terminal CMD).</summary>
     public Action<string>? OnLine;
+    /// <summary>Reçoit chaque ligne brute d'un programme lancé (espaces et tableaux conservés).</summary>
+    public Action<string>? OnRaw;
     public void Out(string line) { AppLog.Write("   " + line); OnLine?.Invoke(line); }
 }
 
@@ -147,6 +149,7 @@ public static class Proc
             {
                 if (raw == null) return;
                 lock (lines) lines.Add(Ansi.Replace(raw, "").Replace("\0", ""));
+                ctx?.OnRaw?.Invoke(Ansi.Replace(raw, "").Replace("\0", "").TrimEnd());
                 var l = Clean(raw);
                 if (l.Length == 0) return;
                 if (ctx != null) ctx.Status2 = l;

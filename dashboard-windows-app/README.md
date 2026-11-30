@@ -29,10 +29,13 @@ Mêmes fonctions que la [version PowerShell](../dashboard-windows/README.md) :
   **réparations avec confirmation** : la fenêtre affiche les actions exactes et attend « Oui » (« Non » par défaut),
   point de restauration créé avant, boîte à outils de 12 réparations.
 - **Mises à jour** des logiciels (winget) et de Windows (Windows Update, pilotes compris), toujours confirmées.
-- **Terminal CMD** : explication de CMD et CMD administrateur, boutons pour les ouvrir, et une vingtaine de commandes utiles
-  rangées par catégorie (réparation de Windows, réseau, disques, informations, énergie), avec recherche, ce que fait
-  chacune, sa durée et si elle modifie Windows. Le résultat s'affiche dans une console intégrée ; les rapports (batterie,
-  énergie) s'ouvrent automatiquement.
+- **Terminal** en trois parties : **CMD** (35 commandes : réparation, réseau, disques, informations, énergie, système — dont `tree`,
+  `tasklist`, `netstat`, `tracert`, `shutdown /r /o`…), **PowerShell** (23 commandes prêtes à l'emploi : fiche du PC, programmes
+  gourmands, erreurs des dernières 24 h, Defender, santé SMART des disques, plus gros fichiers, programmes connectés à Internet,
+  logiciels installés…) et **Exécuter (Win+R)** (23 raccourcis : `services.msc`, `devmgmt.msc`, `diskmgmt.msc`, `eventvwr.msc`,
+  `regedit`, `msconfig`, `appwiz.cpl`, `ncpa.cpl`, `%temp%`…). Explication, durée et avertissement pour chacune ; résultat dans une
+  console intégrée ; ouverture possible dans une vraie fenêtre CMD ou PowerShell administrateur. L'application elle-même n'utilise
+  pas PowerShell : seules les commandes PowerShell que vous lancez l'utilisent.
 - **Journal** et **rapport** en page web.
 
 ## Installer
