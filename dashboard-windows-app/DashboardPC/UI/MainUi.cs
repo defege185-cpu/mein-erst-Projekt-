@@ -81,7 +81,7 @@ public sealed class MainUi
     private readonly LiveMonitor _mon = new();
     private long _lastStamp;
     private const int Slots = 60;
-    private readonly List<double> _hCpu = new(), _hRam = new(), _hGpu = new(), _hDown = new(), _hUp = new();
+    private LiveChart _chart = null!, _netChart = null!;
     private readonly CultureInfo Inv = CultureInfo.InvariantCulture;
     private int _tick;
     private bool _closingAllowed;
@@ -189,22 +189,6 @@ public sealed class MainUi
     };
     private static string ScoreColor(int s) => s >= 85 ? "#5BD48A" : s >= 60 ? "#FBBF24" : "#F87171";
 
-    private static void SetLine(Polyline line, IList<double> values, double max, double w, double h, Polygon? fill = null)
-    {
-        var pc = new PointCollection();
-        if (values.Count > 0 && w > 0)
-        {
-            double step = w / (Slots - 1), x0 = w - (values.Count - 1) * step;
-            for (int i = 0; i < values.Count; i++) pc.Add(new Point(x0 + i * step, h - 1 - (h - 2) * Math.Clamp(values[i], 0, max) / max));
-            if (fill != null)
-            {
-                var pg = new PointCollection(pc) { new Point(w, h), new Point(x0, h) };
-                fill.Points = pg;
-            }
-        }
-        line.Points = pc;
-    }
-    private static void Push(List<double> l, double v) { l.Add(v); while (l.Count > Slots) l.RemoveAt(0); }
 
     // ------------------------------------------------------------------ opérations en arrière-plan
     private async Task<(T? Result, string? Error)> RunOp<T>(string name, bool modal, string key, Func<OpContext, T> work)
@@ -737,13 +721,13 @@ public sealed class MainUi
         var m = _mon;
         if (!m.Ready || m.Stamp == _lastStamp) return;
         _lastStamp = m.Stamp;
-        Push(_hCpu, m.Cpu);
+        _chart.Push("Processeur", m.Cpu);
         var gc = _gauges[Part.Cpu]; SetRing(gc.Arc, m.Cpu, GaugeSize, GaugeThick, UsageColor(m.Cpu)); gc.Value.Text = $"{m.Cpu:0} %";
-        Push(_hRam, m.Ram);
+        _chart.Push("Mémoire", m.Ram);
         var gr = _gauges[Part.Ram]; SetRing(gr.Arc, m.Ram, GaugeSize, GaugeThick, UsageColor(m.Ram)); gr.Value.Text = $"{m.Ram:0} %";
         gr.Extra.Text = $"{Fmt.Size(m.RamUsed)} utilisés sur {Fmt.Size(m.RamTotal)}";
         var gg = _gauges[Part.Gpu];
-        if (m.Gpu is double g) { Push(_hGpu, g); SetRing(gg.Arc, g, GaugeSize, GaugeThick, UsageColor(g)); gg.Value.Text = $"{g:0} %"; }
+        if (m.Gpu is double g) { _chart.Push("Carte graphique", g); SetRing(gg.Arc, g, GaugeSize, GaugeThick, UsageColor(g)); gg.Value.Text = $"{g:0} %"; }
         else gg.Value.Text = "n/d";
         SetTemp(Part.Cpu, null, "Windows ne donne pas la température du processeur sans pilote spécial du fabricant (AMD Ryzen Master, Intel XTU…).");
         SetTemp(Part.Ram, null, "Windows ne donne pas la température de la mémoire.");
@@ -758,18 +742,11 @@ public sealed class MainUi
         }
         else gb.Value.Text = "n/d";
 
-        var cv = C<Canvas>("CvLive");
-        SetLine(C<Polyline>("PlCpu"), _hCpu, 100, cv.ActualWidth, cv.ActualHeight, C<Polygon>("PgCpu"));
-        SetLine(C<Polyline>("PlRam"), _hRam, 100, cv.ActualWidth, cv.ActualHeight);
-        SetLine(C<Polyline>("PlGpu"), _hGpu, 100, cv.ActualWidth, cv.ActualHeight);
+        _chart.Render();
 
-        Push(_hDown, m.NetDown); Push(_hUp, m.NetUp);
+        _netChart.Push("Réception", m.NetDown); _netChart.Push("Envoi", m.NetUp);
         C<TextBlock>("TxtNetDown").Text = Fmt.Rate(m.NetDown); C<TextBlock>("TxtNetUp").Text = Fmt.Rate(m.NetUp);
-        var max = Math.Max(125000.0, _hDown.Concat(_hUp).DefaultIfEmpty(0).Max() * 1.15);
-        var cn = C<Canvas>("CvNet");
-        SetLine(C<Polyline>("PlDown"), _hDown, max, cn.ActualWidth, cn.ActualHeight, C<Polygon>("PgDown"));
-        SetLine(C<Polyline>("PlUp"), _hUp, max, cn.ActualWidth, cn.ActualHeight);
-        C<TextBlock>("TxtNetScale").Text = "Échelle : " + Fmt.Rate(max) + " · 2 dernières minutes";
+        _netChart.Render();
     }
 
     // ------------------------------------------------------------------ jauges et détails du matériel
@@ -994,6 +971,11 @@ public sealed class MainUi
         C<TextBlock>("TxtVersion").Text = "Version " + Version;
         C<TextBlock>("TxtDataPath").Text = "Journal, historique et rapports : " + AppLog.DataPath;
         AppLog.Write($"Dashboard PC {Version} (application native) démarré - Windows build {Environment.OSVersion.Version.Build}.");
+        _chart = new LiveChart(C<Canvas>("CvLive"), C<Canvas>("CvAxis"), C<StackPanel>("SeriesChips"), C<TextBlock>("TxtSeriesStats"), Slots);
+        _chart.Add("Processeur", "#3B82F6"); _chart.Add("Mémoire", "#A78BFA"); _chart.Add("Carte graphique", "#34D399");
+        _netChart = new LiveChart(C<Canvas>("CvNet"), C<Canvas>("CvNetAxis"), C<StackPanel>("NetChips"), C<TextBlock>("TxtNetScale"), Slots, Fmt.Rate, autoScale: true, minScale: 125000)
+            { AllLabel = "les deux courbes" };
+        _netChart.Add("Réception", "#38BDF8"); _netChart.Add("Envoi", "#F472B6");
         BuildGauges(); BuildInfo(); UpdateDisks(); BuildTools(); UpdateHistoryChart(); UpdateUpdCounts();
         C<TextBlock>("TxtWgMsg").Text = "Cliquez sur « Rechercher » pour vérifier vos logiciels.";
         C<TextBlock>("TxtWuMsg").Text = "Cliquez sur « Rechercher » pour vérifier Windows Update.";

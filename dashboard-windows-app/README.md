@@ -13,6 +13,8 @@ Mêmes fonctions que la [version PowerShell](../dashboard-windows/README.md) :
 - **Jauges du processeur, de la mémoire, de la carte graphique, du disque et de la carte mère** : modèle, utilisation,
   température quand Windows la fournit, couleurs bleu froid / jaune tiède / rouge chaud, et un lien « Voir tous les détails »
   (fréquences, cache, barrettes de mémoire, pilote, SMART du disque, BIOS, Secure Boot, TPM…).
+- **Courbes modernes** (activité et réseau) : courbes lissées avec dégradé, valeurs au survol, et boutons pour afficher
+  une seule courbe (Processeur, Mémoire, Carte graphique, Réception, Envoi) avec sa moyenne, son minimum et son maximum.
 - **Analyse automatique** (au démarrage puis toutes les heures, en lecture seule) de 22 points de Windows et
   **réparations avec confirmation** : la fenêtre affiche les actions exactes et attend « Oui » (« Non » par défaut),
   point de restauration créé avant, boîte à outils de 12 réparations.

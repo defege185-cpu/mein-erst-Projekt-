@@ -243,42 +243,29 @@
               </StackPanel>
             </Border>
 
-            <!-- Graphique d'activité -->
+            <!-- Graphique d'activité (courbes lissées dessinées par le code) -->
             <Border Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3" Style="{StaticResource Card}">
               <StackPanel>
-                <DockPanel Margin="0,0,0,10">
-                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Rectangle Width="14" Height="3" Fill="#3B82F6" Margin="0,0,6,0"/><TextBlock Text="Processeur" Style="{StaticResource Label}" Margin="0,0,14,0"/>
-                    <Rectangle Width="14" Height="3" Fill="#A78BFA" Margin="0,0,6,0"/><TextBlock Text="Mémoire" Style="{StaticResource Label}" Margin="0,0,14,0"/>
-                    <Rectangle Width="14" Height="3" Fill="#34D399" Margin="0,0,6,0"/><TextBlock Text="Carte graphique" Style="{StaticResource Label}"/>
+                <DockPanel Margin="0,0,0,14">
+                  <StackPanel x:Name="SeriesChips" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top"/>
+                  <StackPanel>
+                    <TextBlock Text="Activité des 2 dernières minutes" Style="{StaticResource H2}" Margin="0"/>
+                    <TextBlock x:Name="TxtSeriesStats" Style="{StaticResource Label}" Margin="0,4,0,0" TextWrapping="Wrap"/>
                   </StackPanel>
-                  <TextBlock Text="Activité des 2 dernières minutes" Style="{StaticResource H2}" Margin="0"/>
                 </DockPanel>
-                <Grid Height="190">
-                  <Grid.ColumnDefinitions><ColumnDefinition Width="36"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                  <Grid Grid.Column="0">
-                    <TextBlock Text="100 %" Style="{StaticResource Label}" FontSize="10" VerticalAlignment="Top" Margin="0,-6,0,0"/>
-                    <TextBlock Text="50 %" Style="{StaticResource Label}" FontSize="10" VerticalAlignment="Center"/>
-                    <TextBlock Text="0 %" Style="{StaticResource Label}" FontSize="10" VerticalAlignment="Bottom" Margin="0,0,0,-6"/>
-                  </Grid>
-                  <Grid Grid.Column="1">
-                    <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
-                    <Border Grid.Row="0" BorderBrush="#232A38" BorderThickness="0,1,0,0"/>
-                    <Border Grid.Row="1" BorderBrush="#232A38" BorderThickness="0,1,0,0"/>
-                    <Border Grid.Row="2" BorderBrush="#232A38" BorderThickness="0,1,0,0"/>
-                    <Border Grid.Row="3" BorderBrush="#232A38" BorderThickness="0,1,0,1"/>
-                    <Canvas x:Name="CvLive" Grid.RowSpan="4" ClipToBounds="True">
-                      <Polygon x:Name="PgCpu" Fill="#263B82F6"/>
-                      <Polyline x:Name="PlRam" Stroke="#A78BFA" StrokeThickness="2" StrokeLineJoin="Round"/>
-                      <Polyline x:Name="PlGpu" Stroke="#34D399" StrokeThickness="2" StrokeLineJoin="Round"/>
-                      <Polyline x:Name="PlCpu" Stroke="#3B82F6" StrokeThickness="2.4" StrokeLineJoin="Round"/>
-                    </Canvas>
-                  </Grid>
+                <Grid Height="210">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="40"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                  <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="18"/></Grid.RowDefinitions>
+                  <Canvas x:Name="CvAxis" Grid.Column="0"/>
+                  <Canvas x:Name="CvLive" Grid.Column="1" ClipToBounds="False" Background="Transparent" Cursor="Cross"/>
+                  <TextBlock Grid.Row="1" Grid.Column="1" Text="il y a 2 min" Style="{StaticResource Label}" FontSize="10" HorizontalAlignment="Left" VerticalAlignment="Bottom"/>
+                  <TextBlock Grid.Row="1" Grid.Column="1" Text="il y a 1 min" Style="{StaticResource Label}" FontSize="10" HorizontalAlignment="Center" VerticalAlignment="Bottom"/>
+                  <TextBlock Grid.Row="1" Grid.Column="1" Text="maintenant" Style="{StaticResource Label}" FontSize="10" HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
                 </Grid>
               </StackPanel>
             </Border>
 
-            <!-- Réseau -->
+            <!-- Réseau (courbes lissées dessinées par le code) -->
             <Border Grid.Row="1" Grid.Column="2" Style="{StaticResource Card}">
               <StackPanel>
                 <TextBlock Text="Réseau" Style="{StaticResource H2}"/>
@@ -292,14 +279,13 @@
                     <TextBlock x:Name="TxtNetUp" Text="--" FontSize="18" FontWeight="SemiBold"/>
                   </StackPanel>
                 </UniformGrid>
-                <Border Height="118" BorderBrush="#232A38" BorderThickness="0,0,0,1">
-                  <Canvas x:Name="CvNet" ClipToBounds="True">
-                    <Polygon x:Name="PgDown" Fill="#2638BDF8"/>
-                    <Polyline x:Name="PlDown" Stroke="#38BDF8" StrokeThickness="2" StrokeLineJoin="Round"/>
-                    <Polyline x:Name="PlUp" Stroke="#F472B6" StrokeThickness="2" StrokeLineJoin="Round"/>
-                  </Canvas>
-                </Border>
-                <TextBlock x:Name="TxtNetScale" Style="{StaticResource Label}" FontSize="10" Margin="0,4,0,0"/>
+                <WrapPanel x:Name="NetChipsHost" Margin="-6,0,0,8"><StackPanel x:Name="NetChips" Orientation="Horizontal"/></WrapPanel>
+                <Grid Height="130">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="58"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                  <Canvas x:Name="CvNetAxis" Grid.Column="0"/>
+                  <Canvas x:Name="CvNet" Grid.Column="1" Background="Transparent" Cursor="Cross"/>
+                </Grid>
+                <TextBlock x:Name="TxtNetScale" Style="{StaticResource Label}" FontSize="10.5" Margin="0,8,0,0" TextWrapping="Wrap"/>
               </StackPanel>
             </Border>
 
