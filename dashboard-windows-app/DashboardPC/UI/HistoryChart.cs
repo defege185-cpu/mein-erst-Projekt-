@@ -156,10 +156,10 @@ public sealed class HistoryChart
         var accent = Col("#7FB0FF");
         if (pts.Count >= 2)
         {
-            if (Look.A.CurveFill) _cv.Children.Add(new Path
+            if (Look.A.FillLevel > 0) _cv.Children.Add(new Path
             {
                 Data = Look.Curve(pts, h, true), IsHitTestVisible = false,
-                Fill = new LinearGradientBrush(Color.FromArgb(70, accent.R, accent.G, accent.B), Color.FromArgb(0, accent.R, accent.G, accent.B), 90),
+                Fill = new LinearGradientBrush(Color.FromArgb((byte)(Look.A.FillLevel == 2 ? 125 : 70), accent.R, accent.G, accent.B), Color.FromArgb(0, accent.R, accent.G, accent.B), 90),
             });
             _cv.Children.Add(new Path
             {

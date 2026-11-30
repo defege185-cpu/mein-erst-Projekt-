@@ -225,18 +225,40 @@ public sealed class MainUi
         if (help != null) p.Children.Add(Text(help, "#97A1B3", 11.5, false, Th(0, 0, 0, 8)));
     }
 
+    /// <summary>Anneau : pointillés ou plein, bouts arrondis ou droits.</summary>
+    private static void StyleRing(Path arc, Ellipse track)
+    {
+        var cap = Look.A.RingRoundCap ? PenLineCap.Round : PenLineCap.Flat;
+        arc.StrokeStartLineCap = cap; arc.StrokeEndLineCap = cap; arc.StrokeDashCap = cap;
+        arc.StrokeDashArray = Look.A.RingDash ? new DoubleCollection { 0.55, 1.25 } : null;
+        track.StrokeDashArray = Look.A.RingDash ? new DoubleCollection { 0.55, 1.25 } : null;
+        track.StrokeDashCap = cap;
+    }
+
+    private void ApplyRingAndHeadStyle()
+    {
+        foreach (var g in _gauges.Values) { g.Track.StrokeThickness = GaugeThick; g.Arc.StrokeThickness = GaugeThick; StyleRing(g.Arc, g.Track); }
+        C<Ellipse>("TrackScore").StrokeThickness = ScoreThick; C<Path>("ArcScore").StrokeThickness = ScoreThick;
+        StyleRing(C<Path>("ArcScore"), C<Ellipse>("TrackScore"));
+        StyleRing(C<Path>("ArcHead"), C<Ellipse>("TrackHead"));
+        bool ring = Look.A.HeadStyle == "ring";
+        C<StackPanel>("HeadBarMode").Visibility = ring ? Visibility.Collapsed : Visibility.Visible;
+        C<DockPanel>("HeadRingMode").Visibility = ring ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     /// <summary>Barres, anneaux et courbes : appliqués tout de suite, sans redémarrer.</summary>
     private void ApplyLiveLook()
     {
         Look.A.BarThick = _pending.BarThick; Look.A.BarRound = _pending.BarRound;
         Look.A.CurveStyle = _pending.CurveStyle; Look.A.CurveThick = _pending.CurveThick;
         Look.A.CurveFill = _pending.CurveFill; Look.A.CurveGlow = _pending.CurveGlow; Look.A.RingThick = _pending.RingThick;
-        _settings.Look.BarThick = Look.A.BarThick; _settings.Look.BarRound = Look.A.BarRound;
-        _settings.Look.CurveStyle = Look.A.CurveStyle; _settings.Look.CurveThick = Look.A.CurveThick;
-        _settings.Look.CurveFill = Look.A.CurveFill; _settings.Look.CurveGlow = Look.A.CurveGlow; _settings.Look.RingThick = Look.A.RingThick;
+        Look.A.BarStyle = _pending.BarStyle; Look.A.RingDash = _pending.RingDash; Look.A.RingRoundCap = _pending.RingRoundCap;
+        Look.A.FillLevel = _pending.FillLevel; Look.A.CurvePoints = _pending.CurvePoints; Look.A.HeadStyle = _pending.HeadStyle;
+        var keepColors = _settings.Look;
+        _settings.Look = Clone(Look.A);
+        _settings.Look.Theme = keepColors.Theme; _settings.Look.Accent = keepColors.Accent; _settings.Look.Backdrop = keepColors.Backdrop; _settings.Look.Opacity = keepColors.Opacity;
         SaveSettings();
-        foreach (var g in _gauges.Values) { g.Track.StrokeThickness = GaugeThick; g.Arc.StrokeThickness = GaugeThick; }
-        C<Ellipse>("TrackScore").StrokeThickness = ScoreThick; C<Path>("ArcScore").StrokeThickness = ScoreThick;
+        ApplyRingAndHeadStyle();
         _lastStamp = 0; UpdateMonitor();
         UpdateDisks();
         if (_results.Count > 0) UpdateScoreView();
@@ -250,39 +272,57 @@ public sealed class MainUi
         var themeNames = new Dictionary<string, (string Label, string Swatch)>
         {
             ["dark"] = (L.T("Sombre"), "#161A22"), ["navy"] = (L.T("Bleu nuit"), "#111B2E"), ["graphite"] = (L.T("Graphite"), "#252932"),
-            ["black"] = (L.T("Noir profond"), "#000000"), ["light"] = (L.T("Clair"), "#FFFFFF"),
+            ["black"] = (L.T("Noir profond"), "#000000"), ["aubergine"] = (L.T("Aubergine"), "#1C1529"), ["forest"] = (L.T("Forêt"), "#121F18"),
+            ["ocean"] = (L.T("Océan"), "#0D2026"), ["wine"] = (L.T("Bordeaux"), "#221218"), ["light"] = (L.T("Clair"), "#FFFFFF"), ["sand"] = (L.T("Sable"), "#F3EEE6"),
         };
         Section(p, L.T("Thème de couleurs"));
         p.Children.Add(Choices(Look.Themes.Select(t => (t, themeNames[t].Label, (string?)themeNames[t].Swatch)), _pending.Theme, v => _pending.Theme = v));
-        var accentNames = new Dictionary<string, string> { ["blue"] = L.T("Bleu"), ["violet"] = L.T("Violet"), ["green"] = L.T("Vert"), ["orange"] = L.T("Orange"), ["pink"] = L.T("Rose"), ["cyan"] = L.T("Turquoise") };
+        var accentNames = new Dictionary<string, string>
+        {
+            ["blue"] = L.T("Bleu"), ["indigo"] = L.T("Indigo"), ["violet"] = L.T("Violet"), ["magenta"] = L.T("Magenta"), ["pink"] = L.T("Rose"), ["red"] = L.T("Rouge"),
+            ["orange"] = L.T("Orange"), ["amber"] = L.T("Ambre"), ["lime"] = L.T("Citron vert"), ["green"] = L.T("Vert"), ["teal"] = L.T("Sarcelle"), ["cyan"] = L.T("Turquoise"),
+        };
         Section(p, L.T("Couleur d'accent"), L.T("Boutons, onglet actif, liens et logo."));
         p.Children.Add(Choices(Look.Accents.Select(a => (a.Id, accentNames[a.Id], (string?)a.Hex)), _pending.Accent, v => _pending.Accent = v));
 
         Section(p, L.T("Transparence"), Look.BackdropSupported
             ? L.T("Effet verre de Windows 11 : le fond de votre bureau apparaît flouté derrière la fenêtre.")
             : L.T("L'effet verre nécessite Windows 11 (version 22H2 ou plus récente)."));
-        p.Children.Add(Choices(new[] { ("none", L.T("Aucune"), (string?)null), ("mica", L.T("Mica (léger)"), null), ("acrylic", L.T("Acrylique (flou)"), null) },
+        p.Children.Add(Choices(new[] { ("none", L.T("Aucune"), (string?)null), ("mica", L.T("Mica (léger)"), null), ("tabbed", L.T("Mica Alt (teinté)"), null), ("acrylic", L.T("Acrylique (flou)"), null) },
             _pending.Backdrop, v => _pending.Backdrop = v, Look.BackdropSupported));
         p.Children.Add(Text(L.T("Opacité des cartes"), "#97A1B3", 12, false, Th(0, 0, 0, 6)));
-        p.Children.Add(Choices(new[] { 50, 65, 80, 90, 100 }.Select(o => (o, $"{o} %", (string?)null)), _pending.Opacity, v => _pending.Opacity = v,
+        p.Children.Add(Choices(new[] { 40, 50, 60, 70, 80, 90, 100 }.Select(o => (o, $"{o} %", (string?)null)), _pending.Opacity, v => _pending.Opacity = v,
             Look.BackdropSupported && _pending.Backdrop != "none"));
 
+        Section(p, L.T("Santé du PC (en haut à droite)"));
+        p.Children.Add(Choices(new[] { ("bar", L.T("Barre"), (string?)null), ("ring", L.T("Cercle"), null) }, _pending.HeadStyle, v => { _pending.HeadStyle = v; ApplyLiveLook(); }));
+
         Section(p, L.T("Barres"), L.T("Disques, résultats par catégorie, score de santé."));
-        p.Children.Add(Choices(new[] { (3.0, L.T("Très fines"), (string?)null), (6.0, L.T("Fines"), null), (9.0, L.T("Normales"), null), (13.0, L.T("Épaisses"), null) },
+        p.Children.Add(Choices(new[] { (2.0, L.T("Extra fines"), (string?)null), (3.0, L.T("Très fines"), null), (6.0, L.T("Fines"), null), (9.0, L.T("Normales"), null), (13.0, L.T("Épaisses"), null), (18.0, L.T("Très épaisses"), null) },
             _pending.BarThick, v => { _pending.BarThick = v; ApplyLiveLook(); }));
+        p.Children.Add(Choices(new[] { ("solid", L.T("Pleines"), (string?)null), ("gradient", L.T("Dégradé"), null), ("segments", L.T("Segments"), null) },
+            _pending.BarStyle, v => { _pending.BarStyle = v; ApplyLiveLook(); }));
         p.Children.Add(Choices(new[] { (true, L.T("Bouts arrondis"), (string?)null), (false, L.T("Bouts carrés"), null) }, _pending.BarRound, v => { _pending.BarRound = v; ApplyLiveLook(); }));
 
         Section(p, L.T("Anneaux des jauges"));
-        p.Children.Add(Choices(new[] { (3.0, L.T("Très fins"), (string?)null), (5.0, L.T("Fins"), null), (8.0, L.T("Normaux"), null), (12.0, L.T("Épais"), null) },
+        p.Children.Add(Choices(new[] { (2.0, L.T("Extra fins"), (string?)null), (3.0, L.T("Très fins"), null), (5.0, L.T("Fins"), null), (8.0, L.T("Normaux"), null), (12.0, L.T("Épais"), null), (16.0, L.T("Très épais"), null) },
             _pending.RingThick, v => { _pending.RingThick = v; ApplyLiveLook(); }));
+        p.Children.Add(Choices(new[] { (false, L.T("Trait plein"), (string?)null), (true, L.T("Pointillés"), null) }, _pending.RingDash, v => { _pending.RingDash = v; ApplyLiveLook(); }));
+        p.Children.Add(Choices(new[] { (true, L.T("Bouts arrondis"), (string?)null), (false, L.T("Bouts droits"), null) }, _pending.RingRoundCap, v => { _pending.RingRoundCap = v; ApplyLiveLook(); }));
 
         Section(p, L.T("Courbes"), L.T("Activité, réseau et évolution du score."));
         p.Children.Add(Choices(new[] { ("smooth", L.T("Lissées"), (string?)null), ("straight", L.T("Droites"), null), ("step", L.T("En escalier"), null) },
             _pending.CurveStyle, v => { _pending.CurveStyle = v; ApplyLiveLook(); }));
-        p.Children.Add(Choices(new[] { (1.2, L.T("Trait fin"), (string?)null), (2.2, L.T("Trait normal"), null), (3.5, L.T("Trait épais"), null) },
+        p.Children.Add(Choices(new[] { (0.8, L.T("Très fin"), (string?)null), (1.2, L.T("Trait fin"), null), (2.2, L.T("Trait normal"), null), (3.5, L.T("Trait épais"), null), (5.0, L.T("Très épais"), null) },
             _pending.CurveThick, v => { _pending.CurveThick = v; ApplyLiveLook(); }));
-        p.Children.Add(Choices(new[] { (true, L.T("Dégradé sous la courbe"), (string?)null), (false, L.T("Sans dégradé"), null) }, _pending.CurveFill, v => { _pending.CurveFill = v; ApplyLiveLook(); }));
+        p.Children.Add(Choices(new[] { (0, L.T("Sans dégradé"), (string?)null), (1, L.T("Dégradé léger"), null), (2, L.T("Dégradé fort"), null) }, _pending.FillLevel, v => { _pending.FillLevel = v; ApplyLiveLook(); }));
         p.Children.Add(Choices(new[] { (true, L.T("Halo lumineux"), (string?)null), (false, L.T("Sans halo"), null) }, _pending.CurveGlow, v => { _pending.CurveGlow = v; ApplyLiveLook(); }));
+        p.Children.Add(Choices(new[] { (false, L.T("Sans points"), (string?)null), (true, L.T("Points sur la courbe"), null) }, _pending.CurvePoints, v => { _pending.CurvePoints = v; ApplyLiveLook(); }));
+
+        Section(p, L.T("Logos des marques"), L.T("Les marques sont affichées en badges de couleur. Pour voir un vrai logo, déposez une image au nom de la marque (par exemple intel.png, nvidia.png, rog.png, samsung.png, kingston-fury.png) dans le dossier des logos, puis redémarrez l'application."));
+        var openLogos = new Button { Content = L.T("Ouvrir le dossier des logos"), Style = (Style)W.FindResource("Small"), HorizontalAlignment = HorizontalAlignment.Left, Margin = Th(0, 0, 0, 12) };
+        openLogos.Click += (_, _) => { try { Directory.CreateDirectory(LogoDir); } catch { } Proc.Open(LogoDir); };
+        p.Children.Add(openLogos);
 
         C<TextBlock>("TxtLookNote").Text = ColorsChanged
             ? L.T("Couleurs modifiées : cliquez sur « Appliquer les couleurs », l'application redémarre en quelques secondes.")
@@ -317,12 +357,31 @@ public sealed class MainUi
     {
         var g = new Grid { Height = height };
         var v = Math.Clamp(value, 0, max);
+        if (Look.A.BarStyle == "segments")
+        {
+            // 20 petits blocs : allumés jusqu'à la valeur
+            const int n = 20;
+            int on = (int)Math.Round(n * v / Math.Max(1e-9, max));
+            var ug = new UniformGrid { Columns = n, Rows = 1 };
+            for (int k = 0; k < n; k++)
+                ug.Children.Add(new Border { Background = Br(k < on ? color : "#232A38"), Margin = Th(k == 0 ? 0 : 1.5, 0, 0, 0), CornerRadius = Look.BarRadius(Math.Min(height, 6)) });
+            g.Children.Add(ug);
+            return g;
+        }
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(0.0001, v), GridUnitType.Star) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(0.0001, max - v), GridUnitType.Star) });
         var bg = new Border { Background = Br("#232A38"), CornerRadius = Look.BarRadius(height) };
         Grid.SetColumnSpan(bg, 2); g.Children.Add(bg);
-        if (v > 0) g.Children.Add(new Border { Background = Br(color), CornerRadius = Look.BarRadius(height) });
+        if (v > 0) g.Children.Add(new Border { Background = BarFill(color), CornerRadius = Look.BarRadius(height) });
         return g;
+    }
+
+    /// <summary>Remplissage d'une barre : couleur pleine, ou dégradé (plus clair au début).</summary>
+    private static Brush BarFill(string color)
+    {
+        if (Look.A.BarStyle != "gradient") return Br(color);
+        var c = (Color)ColorConverter.ConvertFromString(Look.Map(color));
+        return new LinearGradientBrush(Color.FromArgb(110, c.R, c.G, c.B), c, 0);
     }
 
     private void Info(string text, MessageBoxImage icon = MessageBoxImage.Information) => MessageBox.Show(W, text, "Dashboard PC", MessageBoxButton.OK, icon);
@@ -627,6 +686,9 @@ public sealed class MainUi
         hs.ToolTip = hs.Text;
         var hb = C<Grid>("HeadBar"); hb.Children.Clear(); hb.Children.Add(Bar(score, 100, col, Look.A.BarThick));
         C<Border>("HeadBadge").ToolTip = L.F("Santé : {0}/100", score);
+        SetRing(C<Path>("ArcHead"), score, 54, 5, col);
+        var hr = C<TextBlock>("TxtHeadRingPct"); hr.Text = $"{score} %"; hr.Foreground = Br(col);
+        C<TextBlock>("TxtHeadScore2").Text = hs.Text;
 
         var cat = C<StackPanel>("CatPanel");
         cat.Children.Clear();
@@ -651,7 +713,7 @@ public sealed class MainUi
             {
                 if (n == 0) continue;
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(n, GridUnitType.Star) });
-                var seg = new Border { Background = Br(segCol), Margin = Th(0, 0, 3, 0), CornerRadius = Look.BarRadius(Look.A.BarThick), ToolTip = $"{label} : {n}" };
+                var seg = new Border { Background = BarFill(segCol), Margin = Th(0, 0, 3, 0), CornerRadius = Look.BarRadius(Look.A.BarThick), ToolTip = $"{label} : {n}" };
                 Grid.SetColumn(seg, k++); g.Children.Add(seg);
             }
             cat.Children.Add(g);
@@ -916,6 +978,7 @@ public sealed class MainUi
             SetRing(gb.Arc, bt, GaugeSize, GaugeThick, TempColor(bt, w, h)); gb.Value.Text = $"{bt} °C";
         }
         else gb.Value.Text = "n/d";
+        gb.Temp.Text = m.BoardTemp is int ? "ACPI" : "– °C"; gb.Temp.Foreground = Br("#6B7590");
 
         _chart.Render();
 
@@ -928,7 +991,7 @@ public sealed class MainUi
     private const double GaugeSize = 112;
     private static double GaugeThick => Look.A.RingThick;
     private static double ScoreThick => Look.A.RingThick + 3;
-    private sealed record Gauge(Path Arc, TextBlock Value, TextBlock Name, TextBlock Sub, TextBlock Extra, TextBlock Temp, Ellipse Track);
+    private sealed record Gauge(Path Arc, TextBlock Value, TextBlock Name, TextBlock Sub, TextBlock Extra, TextBlock Temp, Ellipse Track, WrapPanel BrandPanel);
     private readonly Dictionary<Part, Gauge> _gauges = new();
 
     private void BuildGauges()
@@ -942,8 +1005,12 @@ public sealed class MainUi
             ring.Children.Add(track);
             var arc = new Path { StrokeThickness = GaugeThick, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, Stroke = Br(Cold) };
             ring.Children.Add(arc);
-            var val = new TextBlock { Text = "--", FontSize = 22, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Foreground = Br("#E6E9EF") };
-            ring.Children.Add(val);
+            // centre du cercle : pourcentage, et la température en dessous (la taille du cercle ne change pas)
+            var center = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            var val = new TextBlock { Text = "--", FontSize = 22, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, Foreground = Br("#E6E9EF") };
+            var temp = new TextBlock { Text = "– °C", FontSize = 12.5, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, Foreground = Br("#6B7590"), Margin = Th(0, -1, 0, 0) };
+            center.Children.Add(val); center.Children.Add(temp);
+            ring.Children.Add(center);
             sp.Children.Add(ring);
             TextBlock Line(string text, string color, double size, bool bold = false, double top = 2)
             {
@@ -952,17 +1019,18 @@ public sealed class MainUi
                 sp.Children.Add(t); return t;
             }
             Line(title, "#E6E9EF", 13, true, 10);
+            var brands = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = Th(0, 5, 0, 2) };
+            sp.Children.Add(brands);
             var name = Line("…", "#C3CAD6", 11.5);
             var sub = Line("", "#97A1B3", 11);
             var extra = Line("", "#97A1B3", 11);
-            var temp = Line(L.T("Température : …"), "#97A1B3", 12, true, 6);
             var link = new Hyperlink(new Run(L.T("Voir tous les détails ›"))) { Foreground = Br("#7FB0FF"), TextDecorations = null, Cursor = System.Windows.Input.Cursors.Hand };
             var p = part;
             link.Click += (_, _) => _ = ShowDetails(p, title);
             var lt = new TextBlock(link) { HorizontalAlignment = HorizontalAlignment.Center, Margin = Th(0, 8, 0, 0), FontSize = 12 };
             sp.Children.Add(lt);
             grid.Children.Add(sp);
-            _gauges[part] = new Gauge(arc, val, name, sub, extra, temp, track);
+            _gauges[part] = new Gauge(arc, val, name, sub, extra, temp, track, brands);
         }
         // Lecture du matériel en arrière-plan, puis affichage par le fil de l'interface
         // (la fenêtre n'est pas encore ouverte ici : pas de contexte de synchronisation utilisable).
@@ -979,9 +1047,39 @@ public sealed class MainUi
                     var g = _gauges[part];
                     g.Name.Text = sum.Name; g.Sub.Text = sum.Sub;
                     g.Name.ToolTip = sum.Name;
+                    g.BrandPanel.Children.Clear();
+                    foreach (var b in sum.Brands.Take(4)) g.BrandPanel.Children.Add(BrandBadge(b));
                 }
             });
         });
+    }
+
+    /// <summary>Dossier des logos personnels : un fichier « nom-de-la-marque.png » remplace le badge de couleur.</summary>
+    public static string LogoDir => System.IO.Path.Combine(AppLog.DataPath, "logos");
+
+    private static string LogoFileName(string brand) => System.Text.RegularExpressions.Regex.Replace(brand.ToLowerInvariant(), @"[^a-z0-9]+", "-").Trim('-');
+
+    private FrameworkElement BrandBadge(BrandTag b)
+    {
+        foreach (var ext in new[] { ".png", ".jpg", ".jpeg", ".ico", ".bmp" })
+        {
+            var f = System.IO.Path.Combine(LogoDir, LogoFileName(b.Text) + ext);
+            if (!File.Exists(f)) continue;
+            try
+            {
+                var img = new BitmapImage();
+                img.BeginInit(); img.CacheOption = BitmapCacheOption.OnLoad; img.UriSource = new Uri(f); img.DecodePixelHeight = 64; img.EndInit();
+                return new Image { Source = img, Height = 20, MaxWidth = 90, Margin = Th(2, 2, 2, 2), ToolTip = b.Text, Stretch = Stretch.Uniform };
+            }
+            catch { }
+        }
+        return new Border
+        {
+            Background = (Brush)Bc.ConvertFromString(b.Bg)!, CornerRadius = new CornerRadius(4), Padding = Th(6, 1, 6, 2), Margin = Th(2, 2, 2, 2),
+            BorderBrush = Br("#2E3647"), BorderThickness = new Thickness(b.Bg is "#111111" or "#1D1D1D" ? 1 : 0),
+            Child = new TextBlock { Text = b.Text, FontSize = 10.5, FontWeight = FontWeights.Bold, Foreground = (Brush)Bc.ConvertFromString(b.Fg)! },
+            ToolTip = L.F("Marque détectée : {0}. Pour afficher un logo, déposez « {1}.png » dans le dossier des logos (menu Apparence).", b.Text, LogoFileName(b.Text)),
+        };
     }
 
     private void SetTemp(Part part, int? temp, string why)
@@ -990,10 +1088,10 @@ public sealed class MainUi
         if (temp is int v)
         {
             var (w, h) = TempLimits(part);
-            t.Text = $"🌡 {v} °C"; t.Foreground = Br(TempColor(v, w, h));
+            t.Text = $"{v} °C"; t.Foreground = Br(TempColor(v, w, h));
             t.ToolTip = L.F("{0} : tiède à partir de {1} °C, chaud à partir de {2} °C.", (v >= h ? L.T("Chaud") : v >= w ? L.T("Tiède") : L.T("Froid")), w, h);
         }
-        else { t.Text = "🌡 n/d"; t.Foreground = Br("#6B7590"); t.ToolTip = why; }
+        else { t.Text = "– °C"; t.Foreground = Br("#6B7590"); t.ToolTip = why; }
     }
 
     private async Task ShowDetails(Part part, string title)
@@ -1274,8 +1372,8 @@ public sealed class MainUi
         _netChart.Add(L.T("Réception"), "#38BDF8"); _netChart.Add(L.T("Envoi"), "#F472B6");
         _histChart = new HistoryChart(C<Canvas>("CvHist"), C<Canvas>("CvHistAxis"), C<UniformGrid>("HistStats"), C<Border>("HistDetail"), C<TextBlock>("TxtHistFirst"), C<TextBlock>("TxtHistLast"));
         BuildLanguageChips(); BuildTerminal(); BuildLook();
-        C<Ellipse>("TrackScore").StrokeThickness = ScoreThick; C<Path>("ArcScore").StrokeThickness = ScoreThick;
         BuildGauges(); BuildInfo(); UpdateDisks(); BuildTools(); UpdateHistoryChart(); UpdateUpdCounts();
+        ApplyRingAndHeadStyle();
         C<TextBlock>("TxtWgMsg").Text = L.T("Cliquez sur « Rechercher » pour vérifier vos logiciels.");
         C<TextBlock>("TxtWuMsg").Text = L.T("Cliquez sur « Rechercher » pour vérifier Windows Update.");
         C<TextBlock>("TxtClock").Text = DateTime.Now.ToString("dddd d MMMM · HH:mm", Fmt.Fr);

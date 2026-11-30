@@ -150,10 +150,10 @@ public sealed class LiveChart
             var pts = s.Data.Select((v, i) => new Point(x0 + i * step, Y(v))).ToList();
             var c = Col(s.Color);
             bool single = _selected != null;
-            if (Look.A.CurveFill) _cv.Children.Add(new Path
+            if (Look.A.FillLevel > 0) _cv.Children.Add(new Path
             {
                 Data = Look.Curve(pts, h, true), IsHitTestVisible = false,
-                Fill = new LinearGradientBrush(Color.FromArgb((byte)(single ? 110 : 55), c.R, c.G, c.B), Color.FromArgb(0, c.R, c.G, c.B), 90),
+                Fill = new LinearGradientBrush(Color.FromArgb((byte)((single ? 110 : 55) * (Look.A.FillLevel == 2 ? 1.7 : 1)), c.R, c.G, c.B), Color.FromArgb(0, c.R, c.G, c.B), 90),
             });
             var line = new Path
             {
@@ -162,6 +162,12 @@ public sealed class LiveChart
                 Effect = Look.A.CurveGlow ? new DropShadowEffect { Color = c, BlurRadius = 10, ShadowDepth = 0, Opacity = 0.55 } : null,
             };
             _cv.Children.Add(line);
+            if (Look.A.CurvePoints)
+                foreach (var pt in pts)
+                {
+                    var d = new Ellipse { Width = 4.5, Height = 4.5, Fill = new SolidColorBrush(c), IsHitTestVisible = false };
+                    Canvas.SetLeft(d, pt.X - 2.25); Canvas.SetTop(d, pt.Y - 2.25); _cv.Children.Add(d);
+                }
             var last = pts[^1];
             var halo = new Ellipse { Width = 16, Height = 16, Fill = new SolidColorBrush(Color.FromArgb(60, c.R, c.G, c.B)), IsHitTestVisible = false };
             var dot = new Ellipse { Width = 8, Height = 8, Fill = Br("#0E1116"), Stroke = new SolidColorBrush(c), StrokeThickness = 2.5, IsHitTestVisible = false };

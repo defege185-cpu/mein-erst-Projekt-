@@ -114,6 +114,23 @@ public static class Program
                 && Updates.ParseWingetTable(["Aucune mise à jour disponible."]) == null;
         });
         Check("Traductions anglaise et allemande intégrées", () => L.Load("en").Count > 500 && L.Load("de").Count > 500);
+        Check("Détection des marques", () =>
+        {
+            bool Has(List<BrandTag> l, params string[] t) => t.All(x => l.Any(b => b.Text == x));
+            if (!Has(Brands.Cpu("Intel(R) Core(TM) i5-14600K"), "intel", "CORE I5")) throw new Exception("processeur Intel");
+            if (!Has(Brands.Cpu("AMD Ryzen 7 7800X3D 8-Core Processor"), "AMD", "RYZEN 7")) throw new Exception("processeur AMD");
+            if (!Has(Brands.Gpu("NVIDIA GeForce RTX 3060", @"PCI\VEN_10DE&DEV_2503&SUBSYS_88B91043&REV_A1"), "NVIDIA", "GeForce RTX", "ASUS")) throw new Exception("carte graphique");
+            if (!Has(Brands.Gpu("NVIDIA GeForce RTX 4070", @"PCI\VEN_10DE&DEV_2786&SUBSYS_51361462&REV_A1"), "MSI")) throw new Exception("MSI");
+            if (!Has(Brands.Gpu("NVIDIA GeForce RTX 4060", @"PCI\VEN_10DE&DEV_2882&SUBSYS_A68219DA&REV_A1"), "ZOTAC")) throw new Exception("ZOTAC");
+            var board = Brands.Board("ASUSTeK COMPUTER INC.", "ROG MAXIMUS Z690 HERO");
+            if (board.Count < 2 || board[0].Text != "ROG" || !Has(board, "ASUS")) throw new Exception("carte mère ROG");
+            if (!Has(Brands.Disk("Samsung SSD 980 PRO 1TB", "SSD", "NVMe"), "SAMSUNG PRO", "SSD", "NVMe")) throw new Exception("SSD Samsung");
+            if (!Has(Brands.Disk("KINGSTON SFYRD2000G", "SSD", "NVMe"), "Kingston FURY")) throw new Exception("SSD Kingston FURY");
+            if (!Has(Brands.Ram([("Kingston", "KF560C36-16")], "DDR5"), "Kingston FURY", "DDR5")) throw new Exception("mémoire Kingston FURY");
+            if (!Has(Brands.Ram([("029E", "CMK32GX5M2B6000C36")], "DDR5"), "CORSAIR")) throw new Exception("mémoire Corsair");
+            if (!Has(Brands.Ram([("Unknown", "F5-6000J3636F16G")], "DDR5"), "G.SKILL")) throw new Exception("mémoire G.Skill");
+            return true;
+        });
         Check("Tailles lisibles", () => Fmt.Size(1536L << 20) == "1,5 Go" && Fmt.Size(10L << 20) == "10 Mo");
 
         var sw = Stopwatch.StartNew();

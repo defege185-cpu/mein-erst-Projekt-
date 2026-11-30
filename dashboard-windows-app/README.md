@@ -19,9 +19,12 @@ Mêmes fonctions que la [version PowerShell](../dashboard-windows/README.md) :
   une seule courbe (Processeur, Mémoire, Carte graphique, Réception, Envoi) avec sa moyenne, son minimum et son maximum.
 - **Évolution du score de santé** : courbe avec zones bon / moyen / faible, chiffres clés (score, évolution, moyenne,
   meilleur / pire) ; un clic sur un point affiche le détail de cette analyse (problèmes trouvés).
-- **⚙ Apparence** : 5 thèmes (Sombre, Bleu nuit, Graphite, Noir profond, Clair), 6 couleurs d'accent, transparence
-  « verre » de Windows 11 (Mica ou Acrylique) avec opacité réglable, épaisseur et forme des barres, épaisseur des anneaux,
-  style des courbes (lissées, droites, en escalier), épaisseur, dégradé et halo.
+- **Marques détectées** sous chaque jauge (badges aux couleurs de la marque : intel, AMD Ryzen, NVIDIA GeForce RTX, ASUS / ROG,
+  MSI, ZOTAC, GIGABYTE, Samsung, Kingston FURY, Corsair, G.Skill, WD…). Logos personnels possibles : déposez `nom-de-la-marque.png`
+  dans le dossier des logos. **Température en degrés dans chaque cercle**, sous le pourcentage.
+- **⚙ Apparence** : 10 thèmes (dont Clair et Sable), 12 couleurs d'accent, transparence « verre » de Windows 11 (Mica, Mica Alt,
+  Acrylique) avec 7 niveaux d'opacité ; barres pleines, en dégradé ou en segments (6 épaisseurs) ; anneaux pleins ou en pointillés ;
+  courbes lissées, droites ou en escalier, 5 épaisseurs, dégradé léger ou fort, halo, points ; santé du PC en barre ou en cercle.
 - **Analyse automatique** (au démarrage puis toutes les heures, en lecture seule) de 22 points de Windows et
   **réparations avec confirmation** : la fenêtre affiche les actions exactes et attend « Oui » (« Non » par défaut),
   point de restauration créé avant, boîte à outils de 12 réparations.

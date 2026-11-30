@@ -8,7 +8,10 @@ namespace DashboardPC.Core;
 public enum Part { Cpu, Ram, Gpu, Disk, Board }
 
 /// <summary>Description courte d'un composant (affichée sous sa jauge).</summary>
-public sealed record PartSummary(string Name, string Sub);
+public sealed record PartSummary(string Name, string Sub)
+{
+    public List<BrandTag> Brands { get; init; } = new();
+}
 
 /// <summary>Une rubrique de la fenêtre « Détails » : un titre et des lignes « clé : valeur ».</summary>
 public sealed record DetailSection(string Title, List<(string Key, string Value)> Rows);
@@ -37,31 +40,35 @@ public static class Hardware
         var d = new Dictionary<Part, PartSummary>();
         var cpu = Q("SELECT Name, NumberOfCores, NumberOfLogicalProcessors, MaxClockSpeed FROM Win32_Processor").FirstOrDefault();
         d[Part.Cpu] = cpu == null ? new(L.T("Processeur"), "") :
-            new(Clean(cpu.Str("Name")), L.F("{0} cœurs / {1} threads · {2}", cpu.Num("NumberOfCores"), cpu.Num("NumberOfLogicalProcessors"), Ghz(cpu.Num("MaxClockSpeed"))));
+            new(Clean(cpu.Str("Name")), L.F("{0} cœurs / {1} threads · {2}", cpu.Num("NumberOfCores"), cpu.Num("NumberOfLogicalProcessors"), Ghz(cpu.Num("MaxClockSpeed")))) { Brands = Brands.Cpu(cpu.Str("Name")) };
 
-        var mods = Q("SELECT Capacity, Speed, ConfiguredClockSpeed, SMBIOSMemoryType FROM Win32_PhysicalMemory");
+        var mods = Q("SELECT Capacity, Speed, ConfiguredClockSpeed, SMBIOSMemoryType, Manufacturer, PartNumber FROM Win32_PhysicalMemory");
         var total = mods.Sum(m => m.Num("Capacity"));
         var speed = mods.Select(m => Math.Max(m.Num("ConfiguredClockSpeed"), 0)).DefaultIfEmpty(0).Max();
         if (speed == 0) speed = mods.Select(m => m.Num("Speed")).DefaultIfEmpty(0).Max();
         var type = MemType((int)mods.Select(m => m.Num("SMBIOSMemoryType")).DefaultIfEmpty(0).Max());
         d[Part.Ram] = new($"{Fmt.Size(total > 0 ? total : Native.Memory().ullTotalPhys)} {type}".Trim(),
-            L.F("{0} barrette(s){1}", mods.Count, (speed > 0 ? L.F(" · {0:0} MT/s", speed) : "")));
+            L.F("{0} barrette(s){1}", mods.Count, (speed > 0 ? L.F(" · {0:0} MT/s", speed) : "")))
+            { Brands = Brands.Ram(mods.Select(m => (m.Str("Manufacturer"), m.Str("PartNumber"))), type) };
 
-        var gpus = Q("SELECT Name, DriverVersion FROM Win32_VideoController").Where(g => !System.Text.RegularExpressions.Regex.IsMatch(g.Str("Name"), "Basic Display|Remote|Mirror|Virtual|Indirect")).ToList();
+        var gpus = Q("SELECT Name, DriverVersion, PNPDeviceID FROM Win32_VideoController").Where(g => !System.Text.RegularExpressions.Regex.IsMatch(g.Str("Name"), "Basic Display|Remote|Mirror|Virtual|Indirect")).ToList();
         var gpu = gpus.OrderByDescending(g => GpuMemory(g.Str("Name"))).FirstOrDefault();
         d[Part.Gpu] = gpu == null ? new(L.T("Carte graphique"), "") :
-            new(Clean(gpu.Str("Name")), (GpuMemory(gpu.Str("Name")) is var vram and > 0 ? Fmt.Size(vram) + " · " : "") + L.T("pilote ") + gpu.Str("DriverVersion"));
+            new(Clean(gpu.Str("Name")), (GpuMemory(gpu.Str("Name")) is var vram and > 0 ? Fmt.Size(vram) + " · " : "") + L.T("pilote ") + gpu.Str("DriverVersion"))
+            { Brands = Brands.Gpu(gpu.Str("Name"), gpu.Str("PNPDeviceID")) };
 
         var id = SystemDiskId();
         var disk = Q("SELECT DeviceId, FriendlyName, MediaType, BusType, Size FROM MSFT_PhysicalDisk", @"root\Microsoft\Windows\Storage")
             .FirstOrDefault(x => x.Str("DeviceId") == id);
         d[Part.Disk] = disk == null ? new(L.T("Disque Windows"), "") :
-            new(Clean(disk.Str("FriendlyName")), string.Join(" · ", new[] { Fmt.Size(disk.Num("Size")), Media((int)disk.Num("MediaType")), Bus((int)disk.Num("BusType")) }.Where(s => s != "")));
+            new(Clean(disk.Str("FriendlyName")), string.Join(" · ", new[] { Fmt.Size(disk.Num("Size")), Media((int)disk.Num("MediaType")), Bus((int)disk.Num("BusType")) }.Where(s => s != "")))
+            { Brands = Brands.Disk(disk.Str("FriendlyName"), Media((int)disk.Num("MediaType")), Bus((int)disk.Num("BusType"))) };
 
         var bb = Q("SELECT Manufacturer, Product FROM Win32_BaseBoard").FirstOrDefault();
         var bios = Q("SELECT SMBIOSBIOSVersion FROM Win32_BIOS").FirstOrDefault();
         d[Part.Board] = bb == null ? new(L.T("Carte mère"), "") :
-            new(Clean($"{bb.Str("Manufacturer")} {bb.Str("Product")}"), bios == null ? "" : "BIOS " + Clean(bios.Str("SMBIOSBIOSVersion")));
+            new(Clean($"{bb.Str("Manufacturer")} {bb.Str("Product")}"), bios == null ? "" : "BIOS " + Clean(bios.Str("SMBIOSBIOSVersion")))
+            { Brands = Brands.Board(bb.Str("Manufacturer"), bb.Str("Product")) };
         return d;
     }
 

@@ -20,6 +20,12 @@ public sealed class Appearance
     public bool CurveFill { get; set; } = true;
     public bool CurveGlow { get; set; } = true;
     public double RingThick { get; set; } = 5;         // anneaux des jauges
+    public string BarStyle { get; set; } = "solid";    // solid, gradient, segments
+    public bool RingDash { get; set; }                  // anneaux en pointillés
+    public bool RingRoundCap { get; set; } = true;
+    public int FillLevel { get; set; } = 1;             // dégradé sous les courbes : 0 aucun, 1 léger, 2 fort
+    public bool CurvePoints { get; set; }               // points sur les courbes
+    public string HeadStyle { get; set; } = "bar";      // santé du PC dans l'en-tête : bar, ring
 }
 
 /// <summary>
@@ -32,7 +38,8 @@ public static class Look
     private static Dictionary<string, string> _map = new();
 
     public static readonly (string Id, string Hex)[] Accents =
-        [("blue", "#2F6FED"), ("violet", "#7C3AED"), ("green", "#16A34A"), ("orange", "#EA580C"), ("pink", "#DB2777"), ("cyan", "#0891B2")];
+        [("blue", "#2F6FED"), ("indigo", "#4F46E5"), ("violet", "#7C3AED"), ("magenta", "#C026D3"), ("pink", "#DB2777"), ("red", "#DC2626"),
+         ("orange", "#EA580C"), ("amber", "#D97706"), ("lime", "#65A30D"), ("green", "#16A34A"), ("teal", "#0D9488"), ("cyan", "#0891B2")];
 
     // Clés : palette d'origine. Ordre des valeurs : dark, navy, graphite, black, light
     private static readonly Dictionary<string, string[]> Palettes = new()
@@ -69,19 +76,46 @@ public static class Look
     {
         ["#5BD48A"] = "#15803D", ["#FBBF24"] = "#B45309", ["#F87171"] = "#DC2626", ["#97A1B3"] = "#5D6779",
     };
-    public static readonly string[] Themes = ["dark", "navy", "graphite", "black", "light"];
+    public static readonly string[] Themes = ["dark", "navy", "graphite", "black", "aubergine", "forest", "ocean", "wine", "light", "sand"];
+
+    /// <summary>Thèmes calculés à partir de trois couleurs : fond, cartes, bordures (null = thème écrit ci-dessus).</summary>
+    private static readonly Dictionary<string, (string Bg, string Card, string Hi, bool Light)> Generated = new()
+    {
+        ["aubergine"] = ("#130E1C", "#1C1529", "#33274A", false),
+        ["forest"] = ("#0B1410", "#121F18", "#22382B", false),
+        ["ocean"] = ("#071519", "#0D2026", "#1A3A43", false),
+        ["wine"] = ("#170B0F", "#221218", "#40222D", false),
+        ["sand"] = ("#F3EEE6", "#FFFDF9", "#E2D8C8", true),
+    };
 
     /// <summary>L'effet verre (Mica / Acrylique) existe à partir de Windows 11 22H2.</summary>
     public static bool BackdropSupported => Environment.OSVersion.Version.Build >= 22621;
     public static bool Glass => A.Backdrop != "none" && BackdropSupported;
-    public static bool IsLight => A.Theme == "light";
+    public static bool IsLight => A.Theme is "light" or "sand";
 
     public static void Init(Appearance? a)
     {
         A = a ?? new Appearance();
-        int ti = Math.Max(0, Array.IndexOf(Themes, A.Theme));
         _map = new(StringComparer.OrdinalIgnoreCase);
-        foreach (var (k, v) in Palettes) _map[k] = v[ti];
+        if (Generated.TryGetValue(A.Theme, out var gen))
+        {
+            foreach (var (k, v) in Palettes) _map[k] = v[gen.Light ? 4 : 0];
+            Color C(string h) => (Color)ColorConverter.ConvertFromString(h);
+            Color gbg = C(gen.Bg), card = C(gen.Card), hi = C(gen.Hi);
+            void Set(string key, Color c) => _map[key] = Hex(c);
+            Set("#0E1116", gbg); Set("#161A22", card); Set("#242B39", hi);
+            Set("#1B2130", Blend(hi, card, 0.45)); Set("#232A38", Blend(hi, card, 0.65)); Set("#12161D", Blend(card, gbg, 0.5));
+            Set("#0A0C10", gen.Light ? Colors.White : Blend(gbg, Colors.Black, 0.7)); Set("#0B0E13", Blend(gbg, gen.Light ? hi : Colors.Black, 0.85));
+            Set("#1F2633", Blend(hi, card, 0.5)); Set("#2A3242", Blend(hi, gen.Light ? card : Colors.White, 0.9)); Set("#2E3647", Blend(hi, gen.Light ? card : Colors.White, 0.85));
+            Set("#252C3B", Blend(hi, card, 0.75)); Set("#3A4356", Blend(hi, gen.Light ? Colors.Black : Colors.White, 0.8)); Set("#566078", Blend(hi, gen.Light ? Colors.Black : Colors.White, 0.65));
+            _map["#E00E1116"] = "#E0" + gen.Bg[1..]; _map["#EE0E1116"] = gen.Light ? "#F5FFFFFF" : "#EE" + gen.Bg[1..];
+        }
+        else
+        {
+            string[] written = ["dark", "navy", "graphite", "black", "light"];   // ordre des colonnes de Palettes
+            int ti = Math.Max(0, Array.IndexOf(written, A.Theme));
+            foreach (var (k, v) in Palettes) _map[k] = v[ti];
+        }
         if (IsLight) foreach (var (k, v) in LightStatus) _map[k] = v;
 
         var accent = Accents.FirstOrDefault(x => x.Id == A.Accent).Hex ?? Accents[0].Hex;
@@ -135,7 +169,7 @@ public static class Look
             HwndSource.FromHwnd(hwnd).CompositionTarget.BackgroundColor = Colors.Transparent;
             var m = new Margins { L = -1, R = -1, T = -1, B = -1 };
             DwmExtendFrameIntoClientArea(hwnd, ref m);
-            int type = A.Backdrop == "acrylic" ? 3 : 2;                                // DWMSBT_TRANSIENTWINDOW / MAINWINDOW
+            int type = A.Backdrop switch { "acrylic" => 3, "tabbed" => 4, _ => 2 };      // Acrylique / Mica Alt / Mica
             DwmSetWindowAttribute(hwnd, 38, ref type, sizeof(int));                   // DWMWA_SYSTEMBACKDROP_TYPE
         }
         catch { }
