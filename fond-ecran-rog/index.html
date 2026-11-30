@@ -60,7 +60,7 @@
 
   function makeParticles() {
     const area = W * H;
-    N = +params.get('n') || Math.round(Math.min(8000, Math.max(4000, area / 65)));
+    N = +params.get('n') || Math.round((W > H ? Math.min(12000, Math.max(6000, area / 45)) : Math.min(8000, Math.max(4000, area / 65))));
     seed = 1234567;
     P = {
       delay: new Float32Array(N), bright: new Float32Array(N), big: new Uint8Array(N),

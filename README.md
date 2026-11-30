@@ -58,5 +58,8 @@ Téléchargement : https://github.com/defege185-cpu/mein-erst-Projekt-/releases/
 Animation en particules qui boucle sans fin (33 s) : sphère → symboles □ △ ✕ ○ → « ROG » → « REPUBLIC OF GAMES » → sphère…
 
 - Vidéo pour téléphone (1080 × 2340) : [`fond-ecran-rog/fond-ecran-rog.mp4`](fond-ecran-rog/fond-ecran-rog.mp4)
+- Vidéo pour PC (1920 × 1080) : [`fond-ecran-rog/fond-ecran-rog-pc.mp4`](fond-ecran-rog/fond-ecran-rog-pc.mp4)
+  — sur Windows, à mettre en fond d'écran avec l'application gratuite *Lively Wallpaper* (Microsoft Store),
+  qui accepte aussi directement la page `index.html` (s'adapte à toutes les résolutions d'écran).
 - Version animée en direct dans le navigateur : [`fond-ecran-rog/index.html`](fond-ecran-rog/index.html)
   (avec GitHub Pages : `https://<votre-nom>.github.io/<dépôt>/fond-ecran-rog/`)
