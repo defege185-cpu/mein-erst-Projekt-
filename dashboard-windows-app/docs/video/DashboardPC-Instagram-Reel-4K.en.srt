@@ -1,0 +1,48 @@
+1
+00:00:00,000 --> 00:00:01,000
+Your PC runs HOT?
+
+2
+00:00:01,000 --> 00:00:02,000
+What's eating your RAM?
+
+3
+00:00:02,000 --> 00:00:03,000
+Find out in ONE click.
+
+4
+00:00:04,800 --> 00:00:07,800
+A free app that shows every part of your PC: usage in % and temperature in °C.
+
+5
+00:00:07,800 --> 00:00:10,900
+Intel, NVIDIA, ZOTAC, Samsung, Kingston FURY, ROG… detected automatically.
+
+6
+00:00:10,900 --> 00:00:14,000
+Which programs use your graphics card the most…
+
+7
+00:00:14,000 --> 00:00:16,900
+…your processor, memory and drive. Live.
+
+8
+00:00:16,900 --> 00:00:20,300
+22 Windows checks summed up in one score out of 100.
+
+9
+00:00:20,300 --> 00:00:23,700
+Nothing changes without your consent. Restore point first.
+
+10
+00:00:23,700 --> 00:00:26,600
+Apps (winget) and Windows Update, installed for you.
+
+11
+00:00:26,600 --> 00:00:30,000
+CMD, PowerShell and Win+R, explained simply.
+
+12
+00:00:30,200 --> 00:00:33,800
+100% free, no ads, no account. Link in bio!
+
