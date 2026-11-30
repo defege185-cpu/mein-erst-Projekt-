@@ -165,8 +165,17 @@
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
           <StackPanel x:Name="LangChips" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0"/>
-          <Border x:Name="HeadBadge" VerticalAlignment="Center" Background="#1B2130" CornerRadius="10" Padding="12,5" Margin="0,0,10,0">
-            <TextBlock x:Name="TxtHeadScore" Foreground="#97A1B3" FontSize="12" Text="Santé : analyse en attente"/>
+          <Border x:Name="HeadBadge" VerticalAlignment="Center" Background="#161A22" BorderBrush="#242B39" BorderThickness="1" CornerRadius="12" Padding="16,8,16,10" Margin="0,0,12,0" Width="240">
+            <StackPanel>
+              <DockPanel>
+                <TextBlock x:Name="TxtHeadPct" DockPanel.Dock="Right" FontSize="24" FontWeight="Bold" Foreground="#97A1B3" Text="-- %" VerticalAlignment="Center"/>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="Santé du PC" FontSize="12" Foreground="#97A1B3"/>
+                  <TextBlock x:Name="TxtHeadScore" FontSize="13" FontWeight="SemiBold" Foreground="#C3CAD6" Text="Analyse en attente" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+              </DockPanel>
+              <Grid x:Name="HeadBar" Height="6" Margin="0,8,0,0"/>
+            </StackPanel>
           </Border>
           <Border VerticalAlignment="Center" Background="#14301F" CornerRadius="10" Padding="12,5">
             <TextBlock x:Name="TxtVersion" Foreground="#5BD48A" FontSize="12"/>

@@ -495,7 +495,12 @@ public sealed class MainUi
         C<TextBlock>("TxtScoreDetail").Text = top.Count > 0 ? L.T("À traiter : ") + string.Join(", ", top) + "." : L.T("Aucun problème important détecté.");
         C<Button>("BtnDashFix").IsEnabled = ProblemItems().Count > 0;
         C<TextBlock>("TxtLastScan").Text = L.F("Dernière analyse : {0:dd/MM/yyyy HH:mm}", _lastScan);
-        var hs = C<TextBlock>("TxtHeadScore"); hs.Text = L.F("Santé : {0}/100", score); hs.Foreground = Br(col);
+        // En-tête : score en %, état en mots et barre colorée (vert / jaune / rouge)
+        var hp = C<TextBlock>("TxtHeadPct"); hp.Text = $"{score} %"; hp.Foreground = Br(col);
+        var hs = C<TextBlock>("TxtHeadScore"); hs.Text = score >= 85 ? L.T("Excellent état") : score >= 60 ? L.T("Quelques points à surveiller") : L.T("Des problèmes importants sont à réparer");
+        hs.ToolTip = hs.Text;
+        var hb = C<Grid>("HeadBar"); hb.Children.Clear(); hb.Children.Add(Bar(score, 100, col, 6));
+        C<Border>("HeadBadge").ToolTip = L.F("Santé : {0}/100", score);
 
         var cat = C<StackPanel>("CatPanel");
         cat.Children.Clear();
