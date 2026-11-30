@@ -1041,11 +1041,18 @@ public sealed class MainUi
             var name = Line("…", "#C3CAD6", 11.5);
             var sub = Line("", "#97A1B3", 11);
             var extra = Line("", "#97A1B3", 11);
-            var link = new Hyperlink(new Run(L.T("Voir tous les détails ›"))) { Foreground = Br("#7FB0FF"), TextDecorations = null, Cursor = System.Windows.Input.Cursors.Hand };
+            var linkText = new TextBlock { Text = L.T("Voir tous les détails ›"), Foreground = Br("#7FB0FF"), FontSize = 12 };
+            var link = new Border
+            {
+                Child = linkText, Padding = Th(12, 5, 12, 5), Margin = Th(0, 6, 0, 0), CornerRadius = new CornerRadius(12),
+                HorizontalAlignment = HorizontalAlignment.Center, Background = Brushes.Transparent, Cursor = System.Windows.Input.Cursors.Hand,
+                BorderBrush = Br("#2A3242"), BorderThickness = new Thickness(1),
+            };
+            link.MouseEnter += (_, _) => link.Background = Br("#1B2130");
+            link.MouseLeave += (_, _) => link.Background = Brushes.Transparent;
             var p = part;
-            link.Click += (_, _) => _ = ShowDetails(p, title);
-            var lt = new TextBlock(link) { HorizontalAlignment = HorizontalAlignment.Center, Margin = Th(0, 8, 0, 0), FontSize = 12 };
-            sp.Children.Add(lt);
+            link.MouseLeftButtonUp += (_, e) => { e.Handled = true; _ = ShowDetails(p, title); };
+            sp.Children.Add(link);
             grid.Children.Add(sp);
             _gauges[part] = new Gauge(arc, val, name, sub, extra, temp, track, brands);
         }
@@ -1111,11 +1118,115 @@ public sealed class MainUi
         else { t.Text = "– °C"; t.Foreground = Br("#6B7590"); t.ToolTip = why; }
     }
 
+    private readonly Dictionary<Part, Window> _detailWindows = new();
+
+    /// <summary>Haut de la fenêtre Détails : courbe d'utilisation et programmes qui consomment le plus (mis à jour toutes les 2,5 s).</summary>
+    private FrameworkElement? BuildDetailLive(Part part, Window win)
+    {
+        string? series = part switch { Part.Cpu => L.T("Processeur"), Part.Ram => L.T("Mémoire"), Part.Gpu => L.T("Carte graphique"), _ => null };
+        (string Title, Func<List<ProcUse>> Read, Func<double, string> Fmt, bool Percent)? procs = part switch
+        {
+            Part.Cpu => (L.T("Programmes qui utilisent le plus le processeur"), () => ProcessStats.Cpu(), v => $"{v:0.0} %", true),
+            Part.Ram => (L.T("Programmes qui utilisent le plus de mémoire"), () => ProcessStats.Ram(), v => Core.Fmt.Size(v), false),
+            Part.Gpu => (L.T("Programmes qui utilisent le plus la carte graphique"), () => ProcessStats.Gpu(), v => $"{v:0.0} %", true),
+            Part.Disk => (L.T("Programmes qui lisent et écrivent le plus (disque et autres entrées/sorties)"), () => ProcessStats.Disk(), v => Core.Fmt.Size(v) + "/s", false),
+            _ => null,
+        };
+        if (series == null && procs == null) return null;
+        var host = new StackPanel();
+
+        Canvas? curve = null; TextBlock? curveInfo = null;
+        if (series != null)
+        {
+            var card = Card();
+            var sp = new StackPanel();
+            var dp = new DockPanel();
+            curveInfo = Text("", "#97A1B3", 12);
+            DockPanel.SetDock(curveInfo, Dock.Right); dp.Children.Add(curveInfo);
+            dp.Children.Add(Text(L.T("Utilisation des 2 dernières minutes"), "#E6E9EF", 14, true));
+            sp.Children.Add(dp);
+            curve = new Canvas { Height = 110, Margin = Th(0, 10, 0, 0), ClipToBounds = true };
+            sp.Children.Add(curve);
+            card.Child = sp; host.Children.Add(card);
+        }
+
+        StackPanel? list = null; TextBlock? listInfo = null;
+        if (procs != null)
+        {
+            var card = Card();
+            var sp = new StackPanel();
+            sp.Children.Add(Text(procs.Value.Title, "#E6E9EF", 14, true));
+            listInfo = Text(L.T("Mesure en cours…"), "#97A1B3", 11.5, false, Th(0, 2, 0, 10));
+            sp.Children.Add(listInfo);
+            list = new StackPanel();
+            sp.Children.Add(list);
+            card.Child = sp; host.Children.Add(card);
+        }
+
+        void DrawCurve()
+        {
+            if (curve == null || series == null) return;
+            var data = _chart.DataOf(series);
+            curve.Children.Clear();
+            double w = curve.ActualWidth, h = curve.ActualHeight;
+            if (w <= 0 || data.Length < 2) return;
+            foreach (var pct in new[] { 0, 50, 100 })
+                curve.Children.Add(new Line { X1 = 0, X2 = w, Y1 = h - (h - 2) * pct / 100.0 - 1, Y2 = h - (h - 2) * pct / 100.0 - 1, Stroke = Br("#232A38"), StrokeDashArray = pct == 0 ? null : new DoubleCollection { 2, 4 } });
+            double step = w / (Slots - 1), x0 = w - (data.Length - 1) * step;
+            var pts = data.Select((v, i) => new Point(x0 + i * step, h - 1 - (h - 2) * Math.Clamp(v, 0, 100) / 100)).ToList();
+            var col = (Color)ColorConverter.ConvertFromString(Look.Map(UsageColor(data[^1])));
+            curve.Children.Add(new Path { Data = Look.Curve(pts, h, true), Fill = new LinearGradientBrush(Color.FromArgb(90, col.R, col.G, col.B), Color.FromArgb(0, col.R, col.G, col.B), 90) });
+            curve.Children.Add(new Path { Data = Look.Curve(pts, h, false), Stroke = new SolidColorBrush(col), StrokeThickness = Look.A.CurveThick });
+            curveInfo!.Text = L.F("actuel {0}   ·   moyenne {1}   ·   maximum {2}", $"{data[^1]:0} %", $"{data.Average():0} %", $"{data.Max():0} %");
+        }
+
+        bool busy = false;
+        async Task RefreshProcs()
+        {
+            if (procs == null || busy) return;
+            busy = true;
+            try
+            {
+                var items = await Task.Run(procs.Value.Read);
+                list!.Children.Clear();
+                double max = procs.Value.Percent ? Math.Max(10, items.Select(x => x.Value).DefaultIfEmpty(0).Max()) : items.Select(x => x.Value).DefaultIfEmpty(1).Max();
+                foreach (var it in items)
+                {
+                    var row = new Grid { Margin = Th(0, 0, 0, 8) };
+                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(190) });
+                    row.ColumnDefinitions.Add(new ColumnDefinition());
+                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(90) });
+                    var name = Text(it.Name + (it.Count > 1 ? $"  ×{it.Count}" : ""), "#E6E9EF", 12.5);
+                    name.TextTrimming = TextTrimming.CharacterEllipsis; name.TextWrapping = TextWrapping.NoWrap; name.ToolTip = it.Name;
+                    var share = procs.Value.Percent ? it.Value : 100 * it.Value / Math.Max(1, max);
+                    var bar = Bar(it.Value, max, procs.Value.Percent ? UsageColor(it.Value * 2) : UsageColor(share * 0.7), Math.Max(6, Look.A.BarThick));
+                    bar.VerticalAlignment = VerticalAlignment.Center; bar.Margin = Th(8, 0, 8, 0);
+                    var val = Text(procs.Value.Fmt(it.Value), "#C3CAD6", 12.5); val.TextAlignment = TextAlignment.Right;
+                    Grid.SetColumn(bar, 1); Grid.SetColumn(val, 2);
+                    row.Children.Add(name); row.Children.Add(bar); row.Children.Add(val);
+                    list.Children.Add(row);
+                }
+                if (items.Count == 0) list.Children.Add(Text(L.T("Aucun programme ne consomme de ressources en ce moment."), "#97A1B3", 12.5));
+                listInfo!.Text = L.F("Mis à jour à {0:HH:mm:ss} · toutes les 2,5 secondes", DateTime.Now);
+            }
+            catch (Exception ex) { listInfo!.Text = L.T("Mesure impossible : ") + ex.Message; }
+            finally { busy = false; }
+        }
+
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.5) };
+        timer.Tick += async (_, _) => { DrawCurve(); await RefreshProcs(); };
+        win.ContentRendered += async (_, _) => { DrawCurve(); timer.Start(); await RefreshProcs(); };
+        win.Closed += (_, _) => timer.Stop();
+        if (curve != null) curve.SizeChanged += (_, _) => DrawCurve();
+        return host;
+    }
+
     private async Task ShowDetails(Part part, string title)
     {
+        if (_detailWindows.TryGetValue(part, out var open)) { open.Activate(); return; }
         var win = new Window
         {
-            Title = L.T("Détails : ") + title, Owner = W, Width = 640, Height = 640, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Title = L.T("Détails : ") + title, Owner = W, Width = 700, Height = 780, WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Background = Br("#0E1116"), Foreground = Br("#E6E9EF"), FontFamily = new FontFamily(L.T("Segoe UI")), Icon = W.Icon,
         };
         var root = new StackPanel { Margin = Th(20, 16, 20, 20) };
@@ -1124,6 +1235,8 @@ public sealed class MainUi
         DockPanel.SetDock(refresh, Dock.Right); head.Children.Add(refresh);
         head.Children.Add(Text(title, "#E6E9EF", 20, true));
         root.Children.Add(head);
+        var live = BuildDetailLive(part, win);
+        if (live != null) root.Children.Add(live);
         var body = new StackPanel();
         root.Children.Add(body);
         win.Content = new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
@@ -1166,6 +1279,8 @@ public sealed class MainUi
             body.Children.Add(Text(L.F("Relevé à {0:HH:mm:ss}. Le texte peut être sélectionné et copié.", DateTime.Now), "#6B7590", 11));
         }
         refresh.Click += async (_, _) => await Load();
+        _detailWindows[part] = win;
+        win.Closed += (_, _) => _detailWindows.Remove(part);
         win.Show();
         await Load();
     }

@@ -179,8 +179,10 @@ public static class Hardware
                 {
                     var live = s[0].Rows;
                     live.Add((L.T("Utilisation (moteur 3D)"), mon.Gpu is double u ? $"{u:0} %" : "n/d"));
-                    live.Add((L.T("Température"), mon.GpuTemp is int t ? $"{t} °C" : L.T("non communiquée par le pilote")));
+                    live.Add((L.T("Température"), mon.GpuTemp is int t ? L.F("{0} °C (source : {1})", t, mon.Sources.GetValueOrDefault("gpu", "?"))
+                        : L.T("non communiquée par le pilote") + " — " + string.Join(" ; ", mon.Sources.Where(x => x.Key.StartsWith("gpu-error")).Select(x => x.Value))));
                     if (mon.GpuFan is int f && f > 0) live.Add((L.T("Ventilateur"), L.F("{0} tr/min", f)));
+                    else if (mon.GpuFanPct is int fp) live.Add((L.T("Ventilateur"), $"{fp} %"));
                 }
                 var smi = LiveMonitor.NvidiaSmi();
                 if (smi != null)
@@ -209,6 +211,12 @@ public static class Hardware
                         (L.T("État"), (int)d.Num("HealthStatus") switch { 0 => L.T("bon état"), 1 => L.T("avertissement"), 2 => L.T("défaillant"), _ => L.T("inconnu") }),
                         (L.T("Micrologiciel"), d.Str("FirmwareVersion")),
                     };
+                    try
+                    {
+                        if (d is ManagementObject mo && !rel.ContainsKey(d.Str("DeviceId")))
+                            foreach (ManagementObject rc in mo.GetRelated("MSFT_StorageReliabilityCounter")) { rel[d.Str("DeviceId")] = rc; break; }
+                    }
+                    catch { }
                     if (rel.TryGetValue(d.Str("DeviceId"), out var c))
                     {
                         if (c.Num("Temperature") > 0) rows.Add((L.T("Température"), L.F("{0:0} °C (max relevé {1:0} °C)", c.Num("Temperature"), c.Num("TemperatureMax"))));

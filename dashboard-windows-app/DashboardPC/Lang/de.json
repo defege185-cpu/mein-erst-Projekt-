@@ -793,5 +793,15 @@
  "Températures : processeur {0} · mémoire {1} · carte graphique {2} · disque {3} · carte mère {4}": "Temperaturen: Prozessor {0} · Arbeitsspeicher {1} · Grafikkarte {2} · Laufwerk {3} · Mainboard {4}",
  "Températures du processeur et de la mémoire": "Temperaturen von Prozessor und Arbeitsspeicher",
  "Windows ne les fournit pas. Installez et lancez LibreHardwareMonitor (gratuit, open source, en administrateur) : le Dashboard affiche alors automatiquement les températures du processeur, de la mémoire, de la carte graphique, du disque et de la carte mère.": "Windows liefert sie nicht. Installieren und starten Sie LibreHardwareMonitor (kostenlos, Open Source, als Administrator): Das Dashboard zeigt dann automatisch die Temperaturen von Prozessor, Arbeitsspeicher, Grafikkarte, Laufwerk und Mainboard an.",
- "Télécharger LibreHardwareMonitor": "LibreHardwareMonitor herunterladen"
+ "Télécharger LibreHardwareMonitor": "LibreHardwareMonitor herunterladen",
+ "Programmes qui utilisent le plus le processeur": "Programme mit der höchsten Prozessorauslastung",
+ "Programmes qui utilisent le plus de mémoire": "Programme mit dem höchsten Speicherverbrauch",
+ "Programmes qui utilisent le plus la carte graphique": "Programme mit der höchsten Grafikkartenauslastung",
+ "Programmes qui lisent et écrivent le plus (disque et autres entrées/sorties)": "Programme, die am meisten lesen und schreiben (Datenträger und andere E/A)",
+ "Utilisation des 2 dernières minutes": "Auslastung der letzten 2 Minuten",
+ "Mesure en cours…": "Messung läuft…",
+ "actuel {0}   ·   moyenne {1}   ·   maximum {2}": "aktuell {0}   ·   Durchschnitt {1}   ·   Maximum {2}",
+ "Aucun programme ne consomme de ressources en ce moment.": "Derzeit verbraucht kein Programm Ressourcen.",
+ "Mis à jour à {0:HH:mm:ss} · toutes les 2,5 secondes": "Aktualisiert um {0:HH:mm:ss} · alle 2,5 Sekunden",
+ "Mesure impossible : ": "Messung nicht möglich: "
 }

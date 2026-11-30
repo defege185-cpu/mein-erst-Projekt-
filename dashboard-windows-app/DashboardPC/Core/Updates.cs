@@ -139,7 +139,7 @@ public sealed class LiveMonitor : IDisposable
     public volatile bool Ready;
     public double Cpu, Ram, RamUsed, RamTotal, NetDown, NetUp;
     public double? Gpu;
-    public int? GpuTemp, GpuFan, BoardTemp, DiskTemp, CpuTemp, RamTemp;
+    public int? GpuTemp, GpuFan, GpuFanPct, BoardTemp, DiskTemp, CpuTemp, RamTemp;
     /// <summary>D'où vient chaque température (affiché dans les détails et le journal).</summary>
     public readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> Sources = new();
     public long Stamp;
@@ -230,12 +230,19 @@ public sealed class LiveMonitor : IDisposable
             {
                 int? gt = null; string src = "";
                 if (hw != null && hw.TryGetValue("gpu", out var hg)) { gt = hg; src = Sources.GetValueOrDefault("app", "") ; }
+                if (gt == null)
+                {
+                    // bibliothèque officielle de NVIDIA (la plus fiable)
+                    try { gt = Nvml.Temperature(); if (gt != null) { src = "NVIDIA (nvml)"; var fan = Nvml.Fan(); if (fan != null) GpuFanPct = fan; } else if (Nvml.Error != "") Sources["gpu-error0"] = Nvml.Error; }
+                    catch (Exception ex) { Sources["gpu-error0"] = "nvml : " + ex.Message; }
+                }
                 if (gt == null && smi != null)
                 {
                     var r = Proc.Run(null, smi, "--query-gpu=temperature.gpu --format=csv,noheader,nounits", log: false, timeoutMs: 5000);
-                    var first = r.Lines.Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0) ?? "";
-                    if (int.TryParse(first, out var st) && st is > 5 and < 125) { gt = st; src = "nvidia-smi"; }
-                    else Sources["gpu-error"] = $"nvidia-smi ({smi}) : code {r.Code}, « {first} »";
+                    var all = string.Join(" ", r.Lines);
+                    var m = System.Text.RegularExpressions.Regex.Match(all, @"\b(\d{2,3})\b");
+                    if (m.Success && int.Parse(m.Groups[1].Value) is > 5 and < 125 and var st) { gt = st; src = "nvidia-smi"; }
+                    else Sources["gpu-error"] = $"nvidia-smi ({smi}) : code {r.Code}, « {all.Trim()} »";
                 }
                 if (gt == null && d3dOk)
                 {

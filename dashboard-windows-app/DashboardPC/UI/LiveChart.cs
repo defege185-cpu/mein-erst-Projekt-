@@ -77,6 +77,9 @@ public sealed class LiveChart
         Select(_selected);
     }
 
+    /// <summary>Valeurs enregistrées d'une courbe (pour la fenêtre Détails).</summary>
+    public double[] DataOf(string name) => _series.FirstOrDefault(x => x.Name == name)?.Data.ToArray() ?? [];
+
     public void Push(string name, double value)
     {
         var s = _series.First(x => x.Name == name);
