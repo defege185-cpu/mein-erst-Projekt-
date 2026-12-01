@@ -103,4 +103,10 @@ jobs:
             gh release upload $tag (Get-ChildItem docs/video -Include *.mp4,*.srt -Recurse | ForEach-Object FullName) --clobber
             if ($LASTEXITCODE -ne 0) { exit 1 }
           }
+          # Code source seul de Dashboard PC (sans les vidéos) en ZIP
+          $src = "DashboardPC-${{ steps.v.outputs.version }}-source.zip"
+          git -C .. archive --format=zip --prefix="DashboardPC-${{ steps.v.outputs.version }}-source/" -o "dashboard-windows-app/$src" HEAD -- dashboard-windows-app ':(exclude)dashboard-windows-app/docs/video'
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          gh release upload $tag $src --clobber
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           exit 0
