@@ -55,7 +55,7 @@ Téléchargement : https://github.com/defege185-cpu/mein-erst-Projekt-/releases/
 
 # Fond d'écran animé ROG (particules)
 
-Animation en particules qui boucle sans fin (30 s) : sphère → symboles □ △ ✕ ○ (couleurs de la manette) → « ROG » → « REPUBLIC OF GAMES » (en rouge) → sphère…
+Animation en particules qui boucle sans fin (30 s) : sphère → symboles □ △ ✕ ○ (couleurs de la manette) → « ROG » → « REPUBLIC OF GAMERS » (en rouge) → sphère…
 
 - Vidéo pour téléphone (1080 × 2340) : [`fond-ecran-rog/fond-ecran-rog.mp4`](fond-ecran-rog/fond-ecran-rog.mp4)
 - Vidéo pour PC Ultra HD 4K (3840 × 2160, HEVC) : [`fond-ecran-rog/fond-ecran-rog-4k.mp4`](fond-ecran-rog/fond-ecran-rog-4k.mp4)

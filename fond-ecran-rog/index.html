@@ -18,7 +18,7 @@
 /*
   Fond d'écran animé en particules.
   Ordre : sphère -> explosion -> symboles (carré, triangle, croix, cercle)
-          -> explosion -> « ROG » -> explosion -> « REPUBLIC OF GAMES » -> explosion -> sphère…
+          -> explosion -> « ROG » -> explosion -> « REPUBLIC OF GAMERS » -> explosion -> sphère…
   Couleurs : symboles comme sur la manette (rose, turquoise, bleu, corail), ROG et texte en rouge.
   Police : Michroma (Google Fonts, SIL Open Font License 1.1), intégrée ci-dessous.
   Paramètres d'URL :
@@ -237,14 +237,14 @@
       boldText(g, 'ROG', W / 2, H / 2, sz);
     }, m * 0.16);
 
-    // REPUBLIC OF GAMES
+    // REPUBLIC OF GAMERS
     targets.rep = sample(g => {
       g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillStyle = g.strokeStyle = RED;
-      // deux lignes : « REPUBLIC » au-dessus, « OF GAMES » en dessous
-      const s1 = fitFont(g, 'REPUBLIC', W * 0.84, portrait ? W * 0.2 : H * 0.17);
+      // deux lignes : « REPUBLIC » au-dessus, « OF GAMERS » en dessous
+      const s1 = fitFont(g, 'OF GAMERS', W * 0.84, portrait ? W * 0.2 : H * 0.17);
       boldText(g, 'REPUBLIC', W / 2, H / 2 - s1 * 0.78, s1);
-      boldText(g, 'OF GAMES', W / 2, H / 2 + s1 * 0.78, s1);
+      boldText(g, 'OF GAMERS', W / 2, H / 2 + s1 * 0.78, s1);
     }, m * 0.16);
   }
 
