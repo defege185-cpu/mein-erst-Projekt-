@@ -4,6 +4,8 @@
 L'application apparaît dans le menu Démarrer (et sur le Bureau si vous le choisissez) ; désinstallation par
 Paramètres > Applications.
 
+**Code source** : `DashboardPC-__VERSION__-source.zip` ci-dessous (projet C# complet, à ouvrir avec Visual Studio 2022 ou `dotnet build`).
+
 **Sans installation** : `DashboardPC-__VERSION__-portable.exe`, un seul fichier à lancer directement.
 
 Si Windows affiche « Windows a protégé votre ordinateur » : **Informations complémentaires → Exécuter quand même**
