@@ -1,0 +1,84 @@
+1
+00:00:00,400 --> 00:00:03,800
+Dashboard PC: a native Windows 11 app that monitors, diagnoses and repairs your PC.
+
+2
+00:00:04,200 --> 00:00:05,900
+The dashboard shows your PC live.
+
+3
+00:00:05,900 --> 00:00:10,400
+Every component gets a ring: usage in %, temperature in °C, and brand badges.
+
+4
+00:00:10,400 --> 00:00:13,500
+Temperatures come from Windows, the GPU driver and HWiNFO / LibreHardwareMonitor.
+
+5
+00:00:13,500 --> 00:00:17,500
+A health score out of 100 sums up about twenty Windows checks.
+
+6
+00:00:17,500 --> 00:00:21,100
+Network traffic and pending updates are always in view.
+
+7
+00:00:21,100 --> 00:00:25,500
+Modern curves for processor, memory and graphics card. Click a chip to isolate one.
+
+8
+00:00:25,500 --> 00:00:29,800
+The health score history shows every scan, with its details.
+
+9
+00:00:29,800 --> 00:00:33,600
+“See all details” opens a window for each component: live curve, model, driver, temperature.
+
+10
+00:00:33,600 --> 00:00:37,000
+See which programs use the processor the most…
+
+11
+00:00:37,000 --> 00:00:40,400
+…the memory…
+
+12
+00:00:40,400 --> 00:00:43,600
+…and the drive. Refreshed every 2.5 seconds.
+
+13
+00:00:43,600 --> 00:00:46,700
+Diagnosis checks Windows without changing anything.
+
+14
+00:00:46,700 --> 00:00:50,700
+Each repair is listed in detail and only runs after your consent, with a restore point first.
+
+15
+00:00:50,700 --> 00:00:54,100
+Updates: software via winget and Windows Update, in one place.
+
+16
+00:00:54,100 --> 00:00:57,500
+Tick what you want, the app installs it and shows the progress.
+
+17
+00:00:57,500 --> 00:01:00,900
+Terminal: what CMD and administrator CMD are, explained simply.
+
+18
+00:01:00,900 --> 00:01:04,300
+35 useful commands with what they do, how long they take and the risk.
+
+19
+00:01:04,300 --> 00:01:07,500
+23 PowerShell commands, ready to run, output shown on the right.
+
+20
+00:01:07,500 --> 00:01:11,500
+And 23 Run (Win+R) shortcuts: services.msc, devmgmt.msc, eventvwr.msc…
+
+21
+00:01:11,800 --> 00:01:16,300
+Free download in GitHub Releases. Available in English, French and German.
+

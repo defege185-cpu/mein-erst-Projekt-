@@ -1,0 +1,52 @@
+name: Dashboard Windows - tests
+
+on:
+  push:
+    paths:
+      - 'dashboard-windows/**'
+      - '.github/workflows/dashboard-windows.yml'
+  pull_request:
+    paths:
+      - 'dashboard-windows/**'
+  workflow_dispatch:
+
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tests (Windows PowerShell 5.1)
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -STA -File dashboard-windows\tests\Test-Dashboard.ps1
+      - name: Captures d'écran de chaque onglet (après une vraie analyse)
+        shell: powershell
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'captures'
+          $data = Join-Path $env:RUNNER_TEMP 'donnees'
+          $a = "-NoProfile -ExecutionPolicy Bypass -STA -File `"$PWD\dashboard-windows\DashboardPC.ps1`" -DataPath `"$data`" -CaptureDir `"$out`""
+          $p = Start-Process powershell.exe -ArgumentList $a -PassThru
+          if (-not $p.WaitForExit(330000)) { $p.Kill(); Write-Host "::error::La fenêtre ne s'est pas fermée" }
+          Get-Content (Join-Path $data 'journal.log') -ErrorAction SilentlyContinue
+          $png = @(Get-ChildItem $out -Filter *.png -ErrorAction SilentlyContinue)
+          $png | Format-Table Name, Length
+          if ($png.Count -ne 5) { Write-Host "::error::$($png.Count) captures au lieu de 5"; exit 1 }
+          if (-not (Test-Path (Join-Path $out 'analyse.json'))) { Write-Host "::error::analyse absente"; exit 1 }
+          if (Select-String -Path (Join-Path $data 'journal.log') -Pattern 'ERREUR interface|Erreur inattendue|Capture :' -Quiet) { Write-Host "::error::erreur dans le journal"; exit 1 }
+      - name: Envoi des captures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-captures-${{ matrix.os }}
+          path: ${{ runner.temp }}/captures
+          if-no-files-found: warn
+      - name: Analyse PSScriptAnalyzer (erreurs)
+        shell: powershell
+        run: |
+          if (-not (Get-Module -ListAvailable PSScriptAnalyzer)) { Install-Module PSScriptAnalyzer -Force -Scope CurrentUser }
+          $r = Invoke-ScriptAnalyzer -Path dashboard-windows -Recurse -Severity Error
+          $r | Format-Table -AutoSize | Out-String -Width 200
+          if ($r) { exit 1 }
