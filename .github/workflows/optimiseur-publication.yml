@@ -43,6 +43,7 @@ jobs:
           zip -r -X "../dist/OptimiseurPC-${{ steps.v.outputs.version }}.zip" \
             Lancer-Optimiseur.bat OptimiseurPC.ps1 langues README.md LICENSE.txt
           unzip -l "../dist/OptimiseurPC-${{ steps.v.outputs.version }}.zip"
+          cd ../dist && sha256sum *.zip > SHA256SUMS.txt && cat SHA256SUMS.txt
       - name: Créer la publication
         if: steps.deja.outputs.existe != '1'
         env:
@@ -51,6 +52,7 @@ jobs:
           sed "s/__VERSION__/${{ steps.v.outputs.version }}/g" .github/optimiseur-notes.md > notes.md
           gh release create "optimiseur-v${{ steps.v.outputs.version }}" \
             "dist/OptimiseurPC-${{ steps.v.outputs.version }}.zip" \
+            dist/SHA256SUMS.txt \
             --title "Optimiseur PC ${{ steps.v.outputs.version }}" \
             --notes-file notes.md --target "${{ github.sha }}" --latest
       - name: Vidéo de démonstration

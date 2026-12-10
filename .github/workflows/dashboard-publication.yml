@@ -43,6 +43,7 @@ jobs:
           zip -r -X "../dist/DashboardPC-${{ steps.v.outputs.version }}.zip" \
             Lancer-Dashboard.bat DashboardPC.ps1 README.md LICENSE.txt
           unzip -l "../dist/DashboardPC-${{ steps.v.outputs.version }}.zip"
+          cd ../dist && sha256sum *.zip > SHA256SUMS.txt && cat SHA256SUMS.txt
       - name: Créer la publication
         if: steps.deja.outputs.existe != '1'
         env:
@@ -52,5 +53,6 @@ jobs:
           # --latest=false : la page « latest » reste celle de l'Optimiseur PC
           gh release create "dashboard-v${{ steps.v.outputs.version }}" \
             "dist/DashboardPC-${{ steps.v.outputs.version }}.zip" \
+            dist/SHA256SUMS.txt \
             --title "Dashboard PC ${{ steps.v.outputs.version }}" \
             --notes-file notes.md --target "${{ github.sha }}" --latest=false

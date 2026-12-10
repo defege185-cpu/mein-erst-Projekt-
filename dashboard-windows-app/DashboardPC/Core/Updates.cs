@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -68,16 +69,68 @@ public static class Updates
     }
 
     // ------------------------------------------------------------------ winget
-    public static string? WingetPath()
+    // Sécurité : l'application tourne en administrateur. On ne lance donc winget.exe que depuis
+    // « Program Files\WindowsApps » (protégé, modifiable seulement par Windows), jamais depuis
+    // %LOCALAPPDATA%\Microsoft\WindowsApps ni le PATH, que n'importe quel programme de l'utilisateur
+    // peut modifier sans droits administrateur.
+    private const string WingetFamily = "Microsoft.DesktopAppInstaller_8wekyb3d8bbwe";
+    private const int ErrorInsufficientBuffer = 122;
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetPackagesByPackageFamily(string familyName, ref uint count, [Out] IntPtr[]? fullNames, ref uint bufferLength, IntPtr buffer);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetPackagePathByFullName(string fullName, ref uint pathLength, [Out] char[]? path);
+
+    private static string WindowsAppsDir() =>
+        Path.GetFullPath(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "WindowsApps")) + Path.DirectorySeparatorChar;
+
+    /// <summary>Chemin de winget.exe dans le dossier protégé, ou null si ce n'est pas le cas.</summary>
+    private static string? ProtectedWinget(string? packageDir)
     {
-        var p = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Microsoft\WindowsApps\winget.exe");
-        if (File.Exists(p)) return p;
+        if (string.IsNullOrEmpty(packageDir)) return null;
+        var exe = Path.GetFullPath(Path.Combine(packageDir, "winget.exe"));
+        return exe.StartsWith(WindowsAppsDir(), StringComparison.OrdinalIgnoreCase) && File.Exists(exe) ? exe : null;
+    }
+
+    /// <summary>Dossiers d'installation du paquet App Installer, d'après le registre des paquets de Windows.</summary>
+    private static List<string> AppInstallerDirs()
+    {
+        var dirs = new List<string>();
+        uint count = 0, len = 0;
+        if (GetPackagesByPackageFamily(WingetFamily, ref count, null, ref len, IntPtr.Zero) != ErrorInsufficientBuffer || count == 0) return dirs;
+        var names = new IntPtr[count];
+        var buffer = Marshal.AllocHGlobal((int)len * 2);
         try
         {
-            var apps = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "WindowsApps");
-            return Directory.GetDirectories(apps, "Microsoft.DesktopAppInstaller_*_x64__8wekyb3d8bbwe")
+            if (GetPackagesByPackageFamily(WingetFamily, ref count, names, ref len, buffer) != 0) return dirs;
+            for (var i = 0; i < count; i++)
+            {
+                var full = Marshal.PtrToStringUni(names[i]);
+                if (string.IsNullOrEmpty(full)) continue;
+                uint plen = 0;
+                if (GetPackagePathByFullName(full, ref plen, null) != ErrorInsufficientBuffer || plen == 0) continue;
+                var path = new char[plen];
+                if (GetPackagePathByFullName(full, ref plen, path) == 0) dirs.Add(new string(path, 0, (int)plen).TrimEnd('\0'));
+            }
+        }
+        finally { Marshal.FreeHGlobal(buffer); }
+        return dirs;
+    }
+
+    public static string? WingetPath()
+    {
+        try
+        {
+            var found = AppInstallerDirs().Select(ProtectedWinget).Where(p => p != null)
+                .OrderByDescending(p => p, StringComparer.OrdinalIgnoreCase).FirstOrDefault();
+            if (found != null) return found;
+        }
+        catch { /* API indisponible : on essaie la liste du dossier */ }
+        try
+        {
+            return Directory.GetDirectories(WindowsAppsDir(), "Microsoft.DesktopAppInstaller_*_x64__8wekyb3d8bbwe")
                 .OrderByDescending(d => d, StringComparer.OrdinalIgnoreCase)
-                .Select(d => Path.Combine(d, "winget.exe")).FirstOrDefault(File.Exists);
+                .Select(ProtectedWinget).FirstOrDefault(p => p != null);
         }
         catch { return null; }
     }

@@ -9,6 +9,10 @@ Paramètres > Applications.
 Si Windows affiche « Windows a protégé votre ordinateur » : **Informations complémentaires → Exécuter quand même**
 (normal pour un programme qui n'est pas signé). Windows demande ensuite l'autorisation administrateur : répondez **Oui**.
 
+**Vérifier que le fichier est authentique** : le fichier `SHA256SUMS.txt` ci-dessous contient l'empreinte de chaque fichier.
+Dans PowerShell, tapez `Get-FileHash .\NOM-DU-FICHIER` puis comparez le résultat avec la ligne correspondante
+(majuscules et minuscules ne comptent pas). Si l'empreinte est différente, ne lancez pas le fichier et supprimez-le.
+
 **🎬 Vidéo de démonstration** (4K, anglais, sous-titres) : `DashboardPC-demo-4K.mp4` ci-dessous (sous-titres aussi dans `DashboardPC-demo-4K.en.srt`).
 
 ### Contenu

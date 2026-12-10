@@ -62,6 +62,11 @@ jobs:
             if ($png.Count -ne 6) { Write-Host "::error::$lang : $($png.Count) captures au lieu de 6"; exit 1 }
             if (Select-String -Path (Join-Path $data 'journal.log') -Pattern 'Erreur inattendue|Erreur au démarrage|Capture :|Unexpected error|Unerwarteter Fehler|Capture: |Aufnahme: ' -Quiet) { Write-Host "::error::erreur dans le journal ($lang)"; exit 1 }
           }
+      - name: Signature du programme (si un certificat est configuré)
+        env:
+          SIGN_CERT_PFX_BASE64: ${{ secrets.SIGN_CERT_PFX_BASE64 }}
+          SIGN_CERT_PASSWORD: ${{ secrets.SIGN_CERT_PASSWORD }}
+        run: ./tools/sign.ps1 -Files dist/DashboardPC.exe
       - name: Installateur (Inno Setup)
         run: |
           choco install innosetup -y --no-progress | Out-Null
@@ -70,6 +75,19 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           Copy-Item dist/DashboardPC.exe "dist/DashboardPC-${{ steps.v.outputs.version }}-portable.exe"
           Get-ChildItem dist | Format-Table Name, @{n='Mo';e={[math]::Round($_.Length/1MB,1)}}
+      - name: Signature de l'installateur (si un certificat est configuré)
+        env:
+          SIGN_CERT_PFX_BASE64: ${{ secrets.SIGN_CERT_PFX_BASE64 }}
+          SIGN_CERT_PASSWORD: ${{ secrets.SIGN_CERT_PASSWORD }}
+        run: ./tools/sign.ps1 -Files "dist/DashboardPC-Setup-${{ steps.v.outputs.version }}.exe"
+      - name: Empreintes SHA-256 (pour vérifier les fichiers téléchargés)
+        run: |
+          $v = '${{ steps.v.outputs.version }}'
+          $lines = foreach ($f in "DashboardPC-Setup-$v.exe", "DashboardPC-$v-portable.exe") {
+            '{0}  {1}' -f (Get-FileHash "dist/$f" -Algorithm SHA256).Hash.ToLowerInvariant(), $f
+          }
+          [IO.File]::WriteAllText("$PWD/dist/SHA256SUMS.txt", (($lines -join "`n") + "`n"))
+          Get-Content dist/SHA256SUMS.txt
       - name: Envoi de l'application
         uses: actions/upload-artifact@v4
         with:
@@ -77,6 +95,7 @@ jobs:
           path: |
             dashboard-windows-app/dist/DashboardPC-Setup-*.exe
             dashboard-windows-app/dist/DashboardPC-*-portable.exe
+            dashboard-windows-app/dist/SHA256SUMS.txt
       - name: Envoi des captures
         if: always()
         uses: actions/upload-artifact@v4
@@ -94,7 +113,7 @@ jobs:
           if ($LASTEXITCODE -eq 0) { "La version est déjà publiée." }
           else {
             (Get-Content ../.github/dashboard-app-notes.md -Raw) -replace '__VERSION__', '${{ steps.v.outputs.version }}' | Set-Content notes.md -Encoding utf8
-            gh release create $tag "dist/DashboardPC-Setup-${{ steps.v.outputs.version }}.exe" "dist/DashboardPC-${{ steps.v.outputs.version }}-portable.exe" `
+            gh release create $tag "dist/DashboardPC-Setup-${{ steps.v.outputs.version }}.exe" "dist/DashboardPC-${{ steps.v.outputs.version }}-portable.exe" dist/SHA256SUMS.txt `
               --title "Dashboard PC ${{ steps.v.outputs.version }} (application Windows)" --notes-file notes.md --target "${{ github.sha }}" --latest=false
             if ($LASTEXITCODE -ne 0) { exit 1 }
           }

@@ -1,0 +1,16 @@
+# Secrets : ne jamais les mettre dans le dépôt
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.key
+*.pem
+*.snk
+secrets/
+
+# Fichiers temporaires
+.DS_Store
+Thumbs.db
+node_modules/
+__pycache__/

@@ -4,6 +4,10 @@
 puis double-cliquez sur **`Lancer-Optimiseur.bat`** et répondez **Oui** à la demande administrateur.
 Si Windows affiche « Windows a protégé votre ordinateur » : **Informations complémentaires → Exécuter quand même**.
 
+**Vérifier que le fichier est authentique** : le fichier `SHA256SUMS.txt` ci-dessous contient l'empreinte de chaque fichier.
+Dans PowerShell, tapez `Get-FileHash .\NOM-DU-FICHIER` puis comparez le résultat avec la ligne correspondante
+(majuscules et minuscules ne comptent pas). Si l'empreinte est différente, ne lancez pas le fichier et supprimez-le.
+
 **English** — Download `OptimiseurPC-__VERSION__.zip` below, right-click → **Extract All**,
 then double-click **`Lancer-Optimiseur.bat`** and answer **Yes** to the administrator prompt.
 

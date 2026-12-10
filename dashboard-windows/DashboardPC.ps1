@@ -24,7 +24,7 @@ param(
 
 Set-StrictMode -Off
 $AppName    = 'Dashboard PC'
-$AppVersion = '1.0.0'
+$AppVersion = '1.0.1'
 
 if ($env:OS -ne 'Windows_NT') {
     Write-Error 'Cette application fonctionne uniquement sous Windows 10 et Windows 11.'
@@ -969,13 +969,22 @@ function Install-WindowsUpdates([string[]]$Ids) {
     }
 }
 
+# Sécurité : le script tourne en administrateur. winget.exe n'est lancé que depuis
+# « Program Files\WindowsApps » (protégé), jamais depuis le PATH ni %LOCALAPPDATA%\Microsoft\WindowsApps,
+# que n'importe quel programme de l'utilisateur peut modifier sans droits administrateur.
 function Get-WingetPath {
-    $c = Get-Command winget.exe -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($c) { return $c.Source }
-    $p = Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps\winget.exe'
-    if (Test-Path -LiteralPath $p) { return $p }
-    $w = @(Get-ChildItem -Path (Join-Path $env:ProgramFiles 'WindowsApps\Microsoft.DesktopAppInstaller_*_x64__8wekyb3d8bbwe\winget.exe') -ErrorAction SilentlyContinue | Sort-Object FullName -Descending)
-    if ($w.Count) { return $w[0].FullName }
+    $root = [IO.Path]::GetFullPath((Join-Path $env:ProgramFiles 'WindowsApps')).TrimEnd('\') + '\'
+    $candidates = @()
+    try {
+        $candidates += @(Get-AppxPackage -Name 'Microsoft.DesktopAppInstaller' -ErrorAction Stop |
+            Where-Object { $_.InstallLocation } | ForEach-Object { Join-Path $_.InstallLocation 'winget.exe' })
+    } catch { }
+    $candidates += @(Get-ChildItem -Path (Join-Path $root 'Microsoft.DesktopAppInstaller_*_x64__8wekyb3d8bbwe\winget.exe') -ErrorAction SilentlyContinue |
+        ForEach-Object FullName)
+    $ok = @($candidates | ForEach-Object { [IO.Path]::GetFullPath($_) } |
+        Where-Object { $_.StartsWith($root, [StringComparison]::OrdinalIgnoreCase) -and (Test-Path -LiteralPath $_ -PathType Leaf) } |
+        Sort-Object -Descending -Unique)
+    if ($ok.Count) { return $ok[0] }
     return $null
 }
 
