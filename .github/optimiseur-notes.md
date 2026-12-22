@@ -11,6 +11,7 @@ then double-click **`Lancer-Optimiseur.bat`** and answer **Yes** to the administ
 dann **`Lancer-Optimiseur.bat`** doppelklicken und die Administratorabfrage mit **Ja** beantworten.
 
 ### Contenu
+- Nouveau en 1.2 : interface modernisée (boutons avec icônes, cases à cocher sombres, onglets avec icônes, Ctrl+1…7).
 - Tableau de bord : matériel, utilisation et températures en direct, conseils et liens vers les pilotes officiels.
 - Environ 28 réglages officiels de Windows (jeux, télétravail, anti-surchauffe, publicités, confidentialité).
 - Désinstallation d'applications préinstallées inutiles, réinstallables depuis le Microsoft Store.

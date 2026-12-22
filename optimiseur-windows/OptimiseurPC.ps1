@@ -24,7 +24,7 @@ param(
 
 Set-StrictMode -Off
 $AppName    = 'Optimiseur PC'
-$AppVersion = '1.1.0'
+$AppVersion = '1.2.0'
 
 if ($env:OS -ne 'Windows_NT') {
     Write-Error 'Cette application fonctionne uniquement sous Windows 10 et Windows 11.'
@@ -1005,39 +1005,77 @@ $XamlText = @'
       <Setter Property="Margin" Value="0,0,0,8"/>
       <Setter Property="LineHeight" Value="20"/>
     </Style>
+    <!-- Boutons : coins arrondis, bordure, icône facultative (Tag = glyphe), survol lumineux, effet d'appui -->
     <Style TargetType="Button">
-      <Setter Property="Foreground" Value="White"/>
-      <Setter Property="Background" Value="#252C3B"/>
+      <Setter Property="Foreground" Value="#E9EDF5"/>
+      <Setter Property="Background" Value="#1E2533"/>
+      <Setter Property="BorderBrush" Value="#2E3749"/>
       <Setter Property="Padding" Value="14,8"/>
       <Setter Property="Margin" Value="0,0,8,8"/>
       <Setter Property="FontSize" Value="13"/>
+      <Setter Property="FontWeight" Value="Medium"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            </Border>
+            <Grid x:Name="root" RenderTransformOrigin="0.5,0.5">
+              <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="10"/>
+              <Border x:Name="hl" CornerRadius="10" Background="#1AFFFFFF" Opacity="0"/>
+              <Border x:Name="ring" CornerRadius="10" BorderBrush="#5B8CFF" BorderThickness="1" Opacity="0"/>
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}">
+                <TextBlock x:Name="ico" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                           FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0" FontWeight="Normal"/>
+                <ContentPresenter VerticalAlignment="Center"/>
+              </StackPanel>
+            </Grid>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.85"/></Trigger>
-              <Trigger Property="IsPressed" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.7"/></Trigger>
-              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value="0.4"/></Trigger>
+              <Trigger Property="Tag" Value="{x:Null}"><Setter TargetName="ico" Property="Visibility" Value="Collapsed"/></Trigger>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="hl" Property="Opacity" Value="1"/>
+                <Setter TargetName="ring" Property="Opacity" Value="1"/>
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="root" Property="RenderTransform">
+                  <Setter.Value><ScaleTransform ScaleX="0.97" ScaleY="0.97"/></Setter.Value>
+                </Setter>
+                <Setter TargetName="hl" Property="Background" Value="#0D000000"/>
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="ring" Property="Opacity" Value="1"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="root" Property="Opacity" Value="0.4"/></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
     </Style>
     <Style x:Key="Accent" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-      <Setter Property="Background" Value="#2F6FED"/>
+      <Setter Property="Background">
+        <Setter.Value>
+          <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#3B7DFF" Offset="0"/><GradientStop Color="#6A5CFF" Offset="1"/>
+          </LinearGradientBrush>
+        </Setter.Value>
+      </Setter>
+      <Setter Property="BorderBrush" Value="#5B8CFF"/>
+      <Setter Property="Foreground" Value="White"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="Padding" Value="22,11"/>
       <Setter Property="Margin" Value="0"/>
+      <Setter Property="Effect"><Setter.Value><DropShadowEffect Color="#3B7DFF" BlurRadius="18" ShadowDepth="0" Opacity="0.45"/></Setter.Value></Setter>
     </Style>
     <Style x:Key="Danger" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-      <Setter Property="Background" Value="#B83A3A"/>
+      <Setter Property="Background">
+        <Setter.Value>
+          <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#E0524A" Offset="0"/><GradientStop Color="#B8333F" Offset="1"/>
+          </LinearGradientBrush>
+        </Setter.Value>
+      </Setter>
+      <Setter Property="BorderBrush" Value="#F07067"/>
+      <Setter Property="Foreground" Value="White"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="Padding" Value="22,11"/>
       <Setter Property="Margin" Value="0"/>
+      <Setter Property="Effect"><Setter.Value><DropShadowEffect Color="#E0524A" BlurRadius="18" ShadowDepth="0" Opacity="0.4"/></Setter.Value></Setter>
     </Style>
     <Style TargetType="ComboBox">
       <Setter Property="Foreground" Value="#E6E9EF"/>
@@ -1126,10 +1164,34 @@ $XamlText = @'
         </Trigger>
       </Style.Triggers>
     </Style>
+    <!-- Cases à cocher sombres : carré arrondi, coche dessinée, remplissage bleu -->
     <Style TargetType="CheckBox">
       <Setter Property="Foreground" Value="#E6E9EF"/>
       <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="CheckBox">
+            <Grid Background="Transparent">
+              <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+              <Border x:Name="box" Width="20" Height="20" CornerRadius="6" BorderThickness="2" BorderBrush="#4A5468" Background="#0F131B"
+                      VerticalAlignment="Top" Margin="0,1,10,0">
+                <Path x:Name="mark" Data="M3.5,8.5 L7,12 L13,4.5" Stroke="White" StrokeThickness="2.2"
+                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Visibility="Collapsed"/>
+              </Border>
+              <ContentPresenter Grid.Column="1" VerticalAlignment="Center"/>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="box" Property="BorderBrush" Value="#5B8CFF"/></Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="box" Property="Background" Value="#3B7DFF"/>
+                <Setter TargetName="box" Property="BorderBrush" Value="#3B7DFF"/>
+                <Setter TargetName="mark" Property="Visibility" Value="Visible"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
     </Style>
     <Style TargetType="ProgressBar">
       <Setter Property="Height" Value="8"/>
@@ -1145,13 +1207,27 @@ $XamlText = @'
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="TabItem">
-            <Border x:Name="Bd" Padding="16,9" Margin="0,0,6,0" CornerRadius="8" Background="Transparent">
-              <ContentPresenter ContentSource="Header" HorizontalAlignment="Center"/>
-            </Border>
+            <Grid Margin="0,0,6,0">
+              <Border x:Name="Bd" Padding="14,9,16,9" CornerRadius="10" Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock x:Name="ico" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                             FontSize="15" VerticalAlignment="Center" Margin="0,0,9,0"/>
+                  <ContentPresenter ContentSource="Header" VerticalAlignment="Center"/>
+                </StackPanel>
+              </Border>
+              <Border x:Name="bar" Height="3" CornerRadius="2" VerticalAlignment="Bottom" Margin="16,0,16,-1" Background="#5B8CFF" Opacity="0"/>
+            </Grid>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#1B2130"/></Trigger>
+              <Trigger Property="Tag" Value="{x:Null}"><Setter TargetName="ico" Property="Visibility" Value="Collapsed"/></Trigger>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="#171D29"/>
+                <Setter Property="Foreground" Value="#E6E9EF"/>
+              </Trigger>
               <Trigger Property="IsSelected" Value="True">
-                <Setter TargetName="Bd" Property="Background" Value="#22345A"/>
+                <Setter TargetName="Bd" Property="Background" Value="#1C2A47"/>
+                <Setter TargetName="Bd" Property="BorderBrush" Value="#2D4472"/>
+                <Setter TargetName="bar" Property="Opacity" Value="1"/>
+                <Setter TargetName="ico" Property="Foreground" Value="#7FA6FF"/>
                 <Setter Property="Foreground" Value="White"/>
               </Trigger>
             </ControlTemplate.Triggers>
@@ -1178,7 +1254,18 @@ $XamlText = @'
             <TextBlock x:Name="TxtVersion" Foreground="#5BD48A" FontSize="12"/>
           </Border>
         </StackPanel>
-        <StackPanel>
+        <Border DockPanel.Dock="Left" Width="48" Height="48" CornerRadius="13" Margin="0,0,14,0" VerticalAlignment="Center">
+          <Border.Background>
+            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#3B7DFF" Offset="0"/><GradientStop Color="#7C5CFF" Offset="1"/></LinearGradientBrush>
+          </Border.Background>
+          <Border.Effect><DropShadowEffect Color="#3B7DFF" BlurRadius="16" ShadowDepth="0" Opacity="0.5"/></Border.Effect>
+          <Canvas Width="48" Height="48">
+            <Path Data="M12,31 A12,12 0 1 1 36,31" Stroke="White" StrokeThickness="3.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+            <Path Data="M24,30 L31.5,21.5" Stroke="White" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+            <Ellipse Canvas.Left="21" Canvas.Top="27" Width="6" Height="6" Fill="White"/>
+          </Canvas>
+        </Border>
+        <StackPanel VerticalAlignment="Center">
           <TextBlock Text="Optimiseur PC" FontSize="26" FontWeight="Bold"/>
           <TextBlock x:Name="TxtSubtitle" Foreground="{StaticResource Muted}" Margin="0,2,0,0" TextWrapping="Wrap"/>
         </StackPanel>
@@ -1188,7 +1275,7 @@ $XamlText = @'
     <TabControl x:Name="Tabs" Grid.Row="1" Margin="16,6,16,0" Background="Transparent" BorderThickness="0" Padding="0,10,0,0">
 
       <!-- ============ TABLEAU DE BORD ============ -->
-      <TabItem Header="Tableau de bord" x:Name="TabDash">
+      <TabItem Header="Tableau de bord" x:Name="TabDash" Tag="&#xE80F;">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
           <Grid>
             <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
@@ -1256,22 +1343,22 @@ $XamlText = @'
       </TabItem>
 
       <!-- ============ OPTIMISATIONS ============ -->
-      <TabItem Header="Optimisations" x:Name="TabOpt">
+      <TabItem Header="Optimisations" x:Name="TabOpt" Tag="&#xE9F5;">
         <DockPanel>
           <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Margin="8,0,8,8" Padding="16,12">
             <StackPanel>
               <TextBlock Style="{StaticResource Para}" Text="Rien n'est modifié tant que vous n'avez pas coché une case ET confirmé. Les boutons « Suggestion » ne font que cocher des cases : vérifiez, décochez ce que vous ne voulez pas, puis cliquez sur « Appliquer la sélection »."/>
               <WrapPanel>
-                <Button x:Name="BtnProfGame"   Content="Suggestion Jeux"/>
-                <Button x:Name="BtnProfOffice" Content="Suggestion Bureau / télétravail"/>
-                <Button x:Name="BtnProfHeat"   Content="Suggestion Anti-surchauffe"/>
-                <Button x:Name="BtnProfNone"   Content="Tout décocher"/>
+                <Button x:Name="BtnProfGame" Tag="&#xE7FC;"   Content="Suggestion Jeux"/>
+                <Button x:Name="BtnProfOffice" Tag="&#xE821;" Content="Suggestion Bureau / télétravail"/>
+                <Button x:Name="BtnProfHeat" Tag="&#xE9CA;"   Content="Suggestion Anti-surchauffe"/>
+                <Button x:Name="BtnProfNone" Tag="&#xE894;"   Content="Tout décocher"/>
               </WrapPanel>
             </StackPanel>
           </Border>
           <Border DockPanel.Dock="Bottom" Style="{StaticResource Card}" Margin="8" Padding="16,12">
             <DockPanel>
-              <Button x:Name="BtnApply" DockPanel.Dock="Right" Style="{StaticResource Accent}" Content="Appliquer la sélection (0)" VerticalAlignment="Center"/>
+              <Button x:Name="BtnApply" Tag="&#xE73E;" DockPanel.Dock="Right" Style="{StaticResource Accent}" Content="Appliquer la sélection (0)" VerticalAlignment="Center"/>
               <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
                 <CheckBox x:Name="ChkRestore" IsChecked="True" Content="Créer un point de restauration Windows avant (recommandé)"/>
                 <TextBlock Foreground="{StaticResource Muted}" FontSize="12" Margin="21,3,0,0" TextWrapping="Wrap" Text="Vos réglages d'origine sont aussi sauvegardés par l'application : vous pourrez tout annuler dans l'onglet « Restaurer »."/>
@@ -1285,21 +1372,21 @@ $XamlText = @'
       </TabItem>
 
       <!-- ============ APPLICATIONS ============ -->
-      <TabItem Header="Applications inutiles" x:Name="TabApps">
+      <TabItem Header="Applications inutiles" x:Name="TabApps" Tag="&#xE71D;">
         <DockPanel>
           <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Margin="8,0,8,8" Padding="16,12">
             <StackPanel>
               <TextBlock Style="{StaticResource Para}" Text="Applications préinstallées détectées sur ce PC. Elles sont désinstallées uniquement pour votre compte, avec l'outil officiel de Windows, et restent réinstallables gratuitement depuis le Microsoft Store (onglet « Restaurer »). Les applications Xbox, le Microsoft Store, la Calculatrice, Photos, Paint et les pilotes ne sont jamais proposés."/>
               <WrapPanel>
-                <Button x:Name="BtnAppsSuggest" Content="Cocher les suggestions"/>
-                <Button x:Name="BtnAppsNone"    Content="Tout décocher"/>
-                <Button x:Name="BtnAppsRefresh" Content="Actualiser la liste"/>
+                <Button x:Name="BtnAppsSuggest" Tag="&#xE73A;" Content="Cocher les suggestions"/>
+                <Button x:Name="BtnAppsNone" Tag="&#xE894;"    Content="Tout décocher"/>
+                <Button x:Name="BtnAppsRefresh" Tag="&#xE72C;" Content="Actualiser la liste"/>
               </WrapPanel>
             </StackPanel>
           </Border>
           <Border DockPanel.Dock="Bottom" Style="{StaticResource Card}" Margin="8" Padding="16,12">
             <DockPanel>
-              <Button x:Name="BtnRemoveApps" DockPanel.Dock="Right" Style="{StaticResource Danger}" Content="Désinstaller la sélection (0)" VerticalAlignment="Center"/>
+              <Button x:Name="BtnRemoveApps" Tag="&#xE74D;" DockPanel.Dock="Right" Style="{StaticResource Danger}" Content="Désinstaller la sélection (0)" VerticalAlignment="Center"/>
               <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,0,16,0" Text="Une confirmation vous sera demandée avec la liste exacte des applications."/>
             </DockPanel>
           </Border>
@@ -1311,21 +1398,21 @@ $XamlText = @'
 
       <!-- ============ RESTAURER ============ -->
       <!-- ============ DÉMARRAGE ============ -->
-      <TabItem Header="Démarrage" x:Name="TabStartup">
+      <TabItem Header="Démarrage" x:Name="TabStartup" Tag="&#xE7E8;">
         <DockPanel>
           <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Margin="8,0,8,8" Padding="16,12">
             <StackPanel>
               <TextBlock Style="{StaticResource Para}" Text="Programmes lancés automatiquement avec Windows : moins il y en a, plus Windows démarre vite. Cochez ceux dont vous voulez changer l'état (un programme activé sera désactivé, un programme désactivé sera réactivé). Rien n'est désinstallé."/>
               <WrapPanel>
-                <Button x:Name="BtnStRefresh" Content="Actualiser la liste"/>
-                <Button x:Name="BtnStNone"    Content="Tout décocher"/>
-                <Button x:Name="BtnStStore"   Content="Applications du Store au démarrage"/>
+                <Button x:Name="BtnStRefresh" Tag="&#xE72C;" Content="Actualiser la liste"/>
+                <Button x:Name="BtnStNone" Tag="&#xE894;"    Content="Tout décocher"/>
+                <Button x:Name="BtnStStore" Tag="&#xE719;"   Content="Applications du Store au démarrage"/>
               </WrapPanel>
             </StackPanel>
           </Border>
           <Border DockPanel.Dock="Bottom" Style="{StaticResource Card}" Margin="8" Padding="16,12">
             <DockPanel>
-              <Button x:Name="BtnStApply" DockPanel.Dock="Right" Style="{StaticResource Accent}" Content="Appliquer la sélection (0)" VerticalAlignment="Center"/>
+              <Button x:Name="BtnStApply" Tag="&#xE73E;" DockPanel.Dock="Right" Style="{StaticResource Accent}" Content="Appliquer la sélection (0)" VerticalAlignment="Center"/>
               <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,0,16,0" Text="Effet au prochain démarrage de Windows. Une confirmation vous sera demandée."/>
             </DockPanel>
           </Border>
@@ -1336,21 +1423,21 @@ $XamlText = @'
       </TabItem>
 
       <!-- ============ LOGICIELS ============ -->
-      <TabItem Header="Logiciels" x:Name="TabSoftware">
+      <TabItem Header="Logiciels" x:Name="TabSoftware" Tag="&#xE896;">
         <DockPanel>
           <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Margin="8,0,8,8" Padding="16,12">
             <StackPanel>
               <TextBlock Style="{StaticResource Para}" Text="Mettez à jour vos logiciels (navigateurs, lanceurs de jeux, outils...) avec winget, l'outil officiel de Microsoft intégré à Windows 10 et 11. Les fichiers viennent des sources officielles des éditeurs."/>
               <WrapPanel>
-                <Button x:Name="BtnWgScan" Content="Rechercher les mises à jour"/>
-                <Button x:Name="BtnWgAll"  Content="Tout cocher"/>
-                <Button x:Name="BtnWgNone" Content="Tout décocher"/>
+                <Button x:Name="BtnWgScan" Tag="&#xE721;" Content="Rechercher les mises à jour"/>
+                <Button x:Name="BtnWgAll" Tag="&#xE73A;"  Content="Tout cocher"/>
+                <Button x:Name="BtnWgNone" Tag="&#xE894;" Content="Tout décocher"/>
               </WrapPanel>
             </StackPanel>
           </Border>
           <Border DockPanel.Dock="Bottom" Style="{StaticResource Card}" Margin="8" Padding="16,12">
             <DockPanel>
-              <Button x:Name="BtnWgUpdate" DockPanel.Dock="Right" Style="{StaticResource Accent}" Content="Mettre à jour la sélection (0)" VerticalAlignment="Center"/>
+              <Button x:Name="BtnWgUpdate" Tag="&#xE896;" DockPanel.Dock="Right" Style="{StaticResource Accent}" Content="Mettre à jour la sélection (0)" VerticalAlignment="Center"/>
               <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,0,16,0" Text="Fermez les logiciels concernés avant. Une mise à jour ne peut pas être annulée."/>
             </DockPanel>
           </Border>
@@ -1360,22 +1447,22 @@ $XamlText = @'
         </DockPanel>
       </TabItem>
 
-      <TabItem Header="Restaurer" x:Name="TabUndo">
+      <TabItem Header="Restaurer" x:Name="TabUndo" Tag="&#xE777;">
         <DockPanel>
           <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Margin="8,0,8,8" Padding="16,12">
             <StackPanel>
               <TextBlock Style="{StaticResource Para}" Text="Remettez n'importe quel réglage comme il était avant. Vous pouvez aussi utiliser la Restauration du système de Windows pour revenir au point de restauration créé avant les modifications."/>
               <WrapPanel>
-                <Button x:Name="BtnUndoAll"  Content="Tout cocher"/>
-                <Button x:Name="BtnUndoNone" Content="Tout décocher"/>
-                <Button x:Name="BtnRstrui"   Content="Ouvrir la Restauration du système"/>
-                <Button x:Name="BtnLogs"     Content="Ouvrir le dossier du journal"/>
+                <Button x:Name="BtnUndoAll" Tag="&#xE73A;"  Content="Tout cocher"/>
+                <Button x:Name="BtnUndoNone" Tag="&#xE894;" Content="Tout décocher"/>
+                <Button x:Name="BtnRstrui" Tag="&#xE81C;"   Content="Ouvrir la Restauration du système"/>
+                <Button x:Name="BtnLogs" Tag="&#xE8B7;"     Content="Ouvrir le dossier du journal"/>
               </WrapPanel>
             </StackPanel>
           </Border>
           <Border DockPanel.Dock="Bottom" Style="{StaticResource Card}" Margin="8" Padding="16,12">
             <DockPanel>
-              <Button x:Name="BtnUndo" DockPanel.Dock="Right" Style="{StaticResource Accent}" Content="Restaurer la sélection (0)" VerticalAlignment="Center"/>
+              <Button x:Name="BtnUndo" Tag="&#xE7A7;" DockPanel.Dock="Right" Style="{StaticResource Accent}" Content="Restaurer la sélection (0)" VerticalAlignment="Center"/>
               <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,0,16,0" Text="Une confirmation vous sera demandée."/>
             </DockPanel>
           </Border>
@@ -1391,7 +1478,7 @@ $XamlText = @'
       </TabItem>
 
       <!-- ============ À PROPOS ============ -->
-      <TabItem Header="À propos" x:Name="TabAbout">
+      <TabItem Header="À propos" x:Name="TabAbout" Tag="&#xE946;">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
           <StackPanel>
             <Border Style="{StaticResource Card}">
@@ -1495,11 +1582,15 @@ try {
         return $b
     }
 
-    function New-ActionButton([string]$Text, [string]$Target) {
+    function New-ActionButton([string]$Text, [string]$Target, [string]$Glyph = $null) {
         $btn = New-Object System.Windows.Controls.Button
-        $btn.Content = $Text; $btn.Tag = $Target
+        $btn.Content = $Text; $btn.CommandParameter = $Target
+        if (-not $Glyph) {
+            $Glyph = if ($Target -like 'http*') { [char]0xE774 } elseif ($Target -like 'ms-windows-store*') { [char]0xE719 } elseif ($Target -like 'ms-settings*') { [char]0xE713 } else { [char]0xE8A7 }
+        }
+        $btn.Tag = [string]$Glyph
         $btn.Add_Click({
-            try { Start-Process $this.Tag } catch { Write-Log ((Tr 'Impossible d''ouvrir : ') + $this.Tag) }
+            try { Start-Process $this.CommandParameter } catch { Write-Log ((Tr 'Impossible d''ouvrir : ') + $this.CommandParameter) }
         })
         return $btn
     }
@@ -2236,6 +2327,15 @@ try {
     $Timer.Add_Tick({ try { Update-Monitor } catch { } })
 
     $Window.Add_Loaded({ $Timer.Start() })
+    # Raccourcis : Ctrl+1 à Ctrl+7 pour changer d'onglet
+    $Window.Add_PreviewKeyDown({
+        param($sender, $e)
+        if ([System.Windows.Input.Keyboard]::Modifiers -eq [System.Windows.Input.ModifierKeys]::Control) {
+            $k = [int]$e.Key - [int][System.Windows.Input.Key]::D1
+            if ($k -lt 0 -or $k -gt 8) { $k = [int]$e.Key - [int][System.Windows.Input.Key]::NumPad1 }
+            if ($k -ge 0 -and $k -lt $Tabs.Items.Count) { $Tabs.SelectedIndex = $k; $e.Handled = $true }
+        }
+    })
 
     if ($CaptureDir) {
         # Mode test : une image PNG par onglet, puis fermeture (aucun réglage n'est modifié)
