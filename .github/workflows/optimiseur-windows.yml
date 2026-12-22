@@ -36,12 +36,6 @@ jobs:
           $png = @(Get-ChildItem $out -Filter *.png -ErrorAction SilentlyContinue)
           $png | Format-Table Name, Length
           if ($png.Count -ne 21) { Write-Host "::error::$($png.Count) captures au lieu de 21"; exit 1 }
-      - name: Apercu temporaire
-        if: matrix.os == 'windows-2025'
-        shell: powershell
-        run: |
-          Get-ChildItem (Join-Path $env:RUNNER_TEMP 'captures') -Filter 'fr*.png' | ForEach-Object {
-            Write-Host "B64BEGIN $($_.Name)"; Write-Host ([Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName))); Write-Host "B64END" }
       - name: Envoi des captures
         if: always()
         uses: actions/upload-artifact@v4
