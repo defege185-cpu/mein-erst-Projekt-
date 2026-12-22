@@ -49,6 +49,13 @@ Le test automatique signale tout texte oublié.
 - Les valeurs d'origine sont sauvegardées dans `%LOCALAPPDATA%\OptimiseurPC\sauvegarde.json` ; un journal est tenu dans `journal.log`.
 - Les réglages déjà actifs sont signalés « Déjà actif » et ne peuvent pas être recochés.
 
+## Nouvelle interface (1.2)
+
+- Boutons modernes avec icônes, bordure lumineuse au survol et léger effet d'appui.
+- Boutons principaux en dégradé (bleu pour appliquer, rouge pour désinstaller).
+- Cases à cocher sombres et arrondies, onglets avec icônes et barre de sélection.
+- Raccourcis clavier : **Ctrl+1** à **Ctrl+7** pour changer d'onglet.
+
 ## Astuces personnalisées (nouveau en 1.1)
 L'application analyse le PC (lecture seule, rien n'est modifié) et affiche des conseils seulement s'ils vous concernent :
 - écran réglé à 60 Hz alors qu'il peut afficher 144 Hz ou plus (avec un bouton vers les paramètres d'affichage) ;
