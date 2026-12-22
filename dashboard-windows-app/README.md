@@ -29,6 +29,10 @@ Mêmes fonctions que la [version PowerShell](../dashboard-windows/README.md) :
 - **Marques détectées** sous chaque jauge (badges aux couleurs de la marque : intel, AMD Ryzen, NVIDIA GeForce RTX, ASUS / ROG,
   MSI, ZOTAC, GIGABYTE, Samsung, Kingston FURY, Corsair, G.Skill, WD…). Logos personnels possibles : déposez `nom-de-la-marque.png`
   dans le dossier des logos. **Température en degrés dans chaque cercle**, sous le pourcentage.
+- **Nouveaux boutons (2.5)** : icônes Windows 11 sur les boutons et les onglets, survol lumineux, effet d'appui, contour visible
+  au clavier, trait de couleur sous l'onglet choisi, boutons de réparation en dégradé orange-rouge.
+- **Raccourcis clavier** : F5 analyser, Ctrl+1 à Ctrl+6 onglets, Ctrl+U mises à jour, Ctrl+F rechercher une commande,
+  Ctrl+E rapport, Ctrl+, apparence, Échap fermer, F1 aide (liste complète dans l'onglet À propos).
 - **⚙ Apparence** : 10 thèmes (dont Clair et Sable), 12 couleurs d'accent, transparence « verre » de Windows 11 (Mica, Mica Alt,
   Acrylique) avec 7 niveaux d'opacité ; barres pleines, en dégradé ou en segments (6 épaisseurs) ; anneaux pleins ou en pointillés ;
   courbes lissées, droites ou en escalier, 5 épaisseurs, dégradé léger ou fort, halo, points ; santé du PC en barre ou en cercle.

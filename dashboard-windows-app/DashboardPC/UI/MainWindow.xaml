@@ -45,23 +45,60 @@
     <Style x:Key="Track" TargetType="Ellipse">
       <Setter Property="Stroke" Value="#232A38"/>
     </Style>
+    <!-- Boutons : icône facultative (Tag = caractère de Segoe Fluent Icons), survol lumineux, appui qui s'enfonce, contour au clavier -->
     <Style TargetType="Button">
       <Setter Property="Foreground" Value="White"/>
       <Setter Property="Background" Value="#252C3B"/>
-      <Setter Property="Padding" Value="14,8"/>
+      <Setter Property="BorderBrush" Value="#2E3647"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Padding" Value="15,8"/>
       <Setter Property="Margin" Value="0,0,8,8"/>
       <Setter Property="FontSize" Value="13"/>
       <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            </Border>
+            <Grid x:Name="root" RenderTransformOrigin="0.5,0.5" SnapsToDevicePixels="True">
+              <Grid.RenderTransform><ScaleTransform x:Name="sc" ScaleX="1" ScaleY="1"/></Grid.RenderTransform>
+              <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="10"/>
+              <Border CornerRadius="10" Margin="1" IsHitTestVisible="False">
+                <Border.Background>
+                  <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#1CFFFFFF" Offset="0"/>
+                    <GradientStop Color="#00FFFFFF" Offset="0.55"/>
+                  </LinearGradientBrush>
+                </Border.Background>
+              </Border>
+              <Border x:Name="hl" CornerRadius="10" Background="#FFFFFF" Opacity="0" IsHitTestVisible="False"/>
+              <StackPanel Orientation="Horizontal" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <TextBlock x:Name="ic" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
+                           FontSize="{TemplateBinding FontSize}" Foreground="{TemplateBinding Foreground}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                <ContentPresenter VerticalAlignment="Center" RecognizesAccessKey="False"/>
+              </StackPanel>
+              <Border x:Name="focus" CornerRadius="12" Margin="-3" BorderBrush="#2F6FED" BorderThickness="2" Opacity="0" IsHitTestVisible="False"/>
+            </Grid>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.85"/></Trigger>
-              <Trigger Property="IsPressed" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.7"/></Trigger>
-              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value="0.4"/></Trigger>
+              <Trigger Property="Tag" Value="{x:Null}"><Setter TargetName="ic" Property="Visibility" Value="Collapsed"/></Trigger>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="hl" Storyboard.TargetProperty="Opacity" To="0.09" Duration="0:0:0.12"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+                <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="hl" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.2"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Trigger.EnterActions><BeginStoryboard><Storyboard>
+                  <DoubleAnimation Storyboard.TargetName="sc" Storyboard.TargetProperty="ScaleX" To="0.96" Duration="0:0:0.07"/>
+                  <DoubleAnimation Storyboard.TargetName="sc" Storyboard.TargetProperty="ScaleY" To="0.96" Duration="0:0:0.07"/>
+                </Storyboard></BeginStoryboard></Trigger.EnterActions>
+                <Trigger.ExitActions><BeginStoryboard><Storyboard>
+                  <DoubleAnimation Storyboard.TargetName="sc" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.18"/>
+                  <DoubleAnimation Storyboard.TargetName="sc" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.18"/>
+                </Storyboard></BeginStoryboard></Trigger.ExitActions>
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="focus" Property="Opacity" Value="1"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="root" Property="Opacity" Value="0.42"/>
+                <Setter Property="Cursor" Value="Arrow"/>
+              </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
@@ -70,17 +107,26 @@
     <Style x:Key="Accent" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
       <Setter Property="Foreground" Value="White"/>
       <Setter Property="Background" Value="#2F6FED"/>
+      <Setter Property="BorderBrush" Value="#33FFFFFF"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="Padding" Value="20,10"/>
     </Style>
     <Style x:Key="Danger" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
       <Setter Property="Foreground" Value="White"/>
-      <Setter Property="Background" Value="#C2410C"/>
+      <Setter Property="Background">
+        <Setter.Value>
+          <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#EA580C" Offset="0"/>
+            <GradientStop Color="#DC2626" Offset="1"/>
+          </LinearGradientBrush>
+        </Setter.Value>
+      </Setter>
+      <Setter Property="BorderBrush" Value="#33FFFFFF"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="Padding" Value="20,10"/>
     </Style>
     <Style x:Key="Small" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-      <Setter Property="Padding" Value="10,5"/>
+      <Setter Property="Padding" Value="11,5"/>
       <Setter Property="FontSize" Value="12"/>
       <Setter Property="Margin" Value="0,6,6,0"/>
     </Style>
@@ -132,21 +178,34 @@
       <Setter Property="BorderThickness" Value="0"/>
       <Setter Property="Maximum" Value="100"/>
     </Style>
+    <!-- Onglets : icône (Tag), pastille et trait de couleur sous l'onglet choisi -->
     <Style TargetType="TabItem">
       <Setter Property="Foreground" Value="#AEB6C6"/>
       <Setter Property="FontSize" Value="14"/>
       <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="TabItem">
-            <Border x:Name="Bd" Padding="16,9" Margin="0,0,6,0" CornerRadius="8" Background="Transparent">
-              <ContentPresenter ContentSource="Header" HorizontalAlignment="Center"/>
-            </Border>
+            <Grid Margin="0,0,6,0">
+              <Border x:Name="Bd" Padding="14,8,16,9" CornerRadius="10" Background="Transparent" BorderBrush="Transparent" BorderThickness="1">
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock x:Name="ic" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" FontSize="14.5" Margin="0,1,9,0" VerticalAlignment="Center"/>
+                  <ContentPresenter ContentSource="Header" VerticalAlignment="Center"/>
+                </StackPanel>
+              </Border>
+              <Border x:Name="line" Height="3" CornerRadius="1.5" Background="#2F6FED" VerticalAlignment="Bottom" HorizontalAlignment="Center" Width="0" Margin="0,0,0,-1"/>
+            </Grid>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#1B2130"/></Trigger>
+              <Trigger Property="Tag" Value="{x:Null}"><Setter TargetName="ic" Property="Visibility" Value="Collapsed"/></Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#1B2130"/><Setter Property="Foreground" Value="#E6E9EF"/></Trigger>
               <Trigger Property="IsSelected" Value="True">
                 <Setter TargetName="Bd" Property="Background" Value="#22345A"/>
+                <Setter TargetName="Bd" Property="BorderBrush" Value="#2E3647"/>
+                <Setter TargetName="ic" Property="Foreground" Value="#7FB0FF"/>
                 <Setter Property="Foreground" Value="White"/>
+                <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="line" Storyboard.TargetProperty="Width" From="0" To="28" Duration="0:0:0.25"><DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction></DoubleAnimation></Storyboard></BeginStoryboard></Trigger.EnterActions>
+                <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="line" Storyboard.TargetProperty="Width" To="0" Duration="0:0:0.15"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -166,7 +225,7 @@
     <Border Grid.Row="0" Padding="24,16,24,6">
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-          <Button x:Name="BtnLook" Style="{StaticResource Small}" Margin="0,0,10,0" VerticalAlignment="Center" Padding="12,6" Content="⚙  Apparence" ToolTip="Couleurs, transparence, barres et courbes"/>
+          <Button x:Name="BtnLook" Style="{StaticResource Small}" Margin="0,0,10,0" VerticalAlignment="Center" Padding="12,6" Tag="&#xE790;" Content="Apparence" ToolTip="Couleurs, transparence, barres et courbes (Ctrl+,)"/>
           <StackPanel x:Name="LangChips" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0"/>
           <Border x:Name="HeadBadge" VerticalAlignment="Center" Background="#161A22" BorderBrush="#242B39" BorderThickness="1" CornerRadius="12" Padding="16,8,16,10" Margin="0,0,12,0" Width="240">
             <Grid>
@@ -213,7 +272,7 @@
     <TabControl x:Name="Tabs" Grid.Row="1" Background="Transparent" BorderThickness="0" Padding="0" Margin="16,6,16,0">
 
       <!-- ===================== TABLEAU DE BORD ===================== -->
-      <TabItem Header="Tableau de bord">
+      <TabItem Header="Tableau de bord" Tag="&#xE9D2;" ToolTip="Ctrl+1">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
           <Grid Margin="0,6,0,8">
             <Grid.ColumnDefinitions>
@@ -246,8 +305,8 @@
                     <Border Background="#14301F" CornerRadius="8" Padding="10,4" Margin="0,0,6,6"><TextBlock x:Name="TxtNOk" Foreground="#5BD48A" Text="0 OK"/></Border>
                   </WrapPanel>
                   <WrapPanel>
-                    <Button x:Name="BtnDashScan" Style="{StaticResource Accent}" Content="Analyser maintenant"/>
-                    <Button x:Name="BtnDashFix" Style="{StaticResource Danger}" Content="Réparer les problèmes..." IsEnabled="False"/>
+                    <Button x:Name="BtnDashScan" Tag="&#xE721;" ToolTip="Analyser Windows (F5)" Style="{StaticResource Accent}" Content="Analyser maintenant"/>
+                    <Button x:Name="BtnDashFix" Tag="&#xE90F;" Style="{StaticResource Danger}" Content="Réparer les problèmes..." IsEnabled="False"/>
                   </WrapPanel>
                   <TextBlock x:Name="TxtLastScan" Style="{StaticResource Label}" Text="Aucune analyse pour le moment."/>
                 </StackPanel>
@@ -346,7 +405,7 @@
                   <TextBlock Text="Windows Update" Foreground="#C3CAD6" VerticalAlignment="Center"/>
                 </DockPanel>
                 <TextBlock x:Name="TxtUpdState" Style="{StaticResource Label}" TextWrapping="Wrap" Margin="0,0,0,8" Text="Pas encore recherché."/>
-                <Button x:Name="BtnDashUpdates" Content="Voir et installer" HorizontalAlignment="Left"/>
+                <Button x:Name="BtnDashUpdates" Tag="&#xE896;" Content="Voir et installer" HorizontalAlignment="Left"/>
               </StackPanel>
             </Border>
 
@@ -382,17 +441,17 @@
       </TabItem>
 
       <!-- ===================== DIAGNOSTIC ===================== -->
-      <TabItem Header="Diagnostic et réparation">
+      <TabItem Header="Diagnostic et réparation" Tag="&#xE9D9;" ToolTip="Ctrl+2">
         <Grid>
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
           <Border Grid.Row="0" Style="{StaticResource Card}">
             <StackPanel>
               <TextBlock Style="{StaticResource Para}" Text="L'analyse vérifie une vingtaine de points de Windows sans rien modifier. Pour chaque problème, cochez la réparation proposée : une fenêtre récapitule les actions exactes et attend votre accord. La réparation recommandée est déjà indiquée."/>
               <WrapPanel>
-                <Button x:Name="BtnScan" Style="{StaticResource Accent}" Content="Lancer l'analyse"/>
-                <Button x:Name="BtnFixSel" Style="{StaticResource Danger}" Content="Réparer la sélection (0)"/>
-                <Button x:Name="BtnRecommend" Content="Cocher les réparations recommandées"/>
-                <Button x:Name="BtnNone" Content="Tout décocher"/>
+                <Button x:Name="BtnScan" Tag="&#xE721;" ToolTip="Analyser Windows (F5)" Style="{StaticResource Accent}" Content="Lancer l'analyse"/>
+                <Button x:Name="BtnFixSel" Tag="&#xE90F;" Style="{StaticResource Danger}" Content="Réparer la sélection (0)"/>
+                <Button x:Name="BtnRecommend" Tag="&#xE73E;" Content="Cocher les réparations recommandées"/>
+                <Button x:Name="BtnNone" Tag="&#xE739;" Content="Tout décocher"/>
               </WrapPanel>
               <WrapPanel Margin="0,4,0,0">
                 <CheckBox x:Name="ChkRestore" Content="Créer un point de restauration avant de réparer" Margin="0,0,22,6"/>
@@ -415,7 +474,7 @@
       </TabItem>
 
       <!-- ===================== MISES À JOUR ===================== -->
-      <TabItem Header="Mises à jour">
+      <TabItem Header="Mises à jour" Tag="&#xE895;" ToolTip="Ctrl+3">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
           <StackPanel Margin="0,0,0,8">
             <Border Style="{StaticResource Card}">
@@ -423,10 +482,10 @@
                 <TextBlock Text="Logiciels (winget, l'outil officiel de Microsoft)" Style="{StaticResource H2}"/>
                 <TextBlock Style="{StaticResource Para}" Text="Navigateurs, lecteurs, lanceurs de jeux, outils... Les fichiers viennent des sources officielles des éditeurs. Fermez un logiciel avant de le mettre à jour."/>
                 <WrapPanel>
-                  <Button x:Name="BtnWgScan" Style="{StaticResource Accent}" Content="Rechercher"/>
-                  <Button x:Name="BtnWgUpdate" Style="{StaticResource Danger}" Content="Mettre à jour la sélection (0)"/>
-                  <Button x:Name="BtnWgAll" Content="Tout cocher"/>
-                  <Button x:Name="BtnWgNone" Content="Tout décocher"/>
+                  <Button x:Name="BtnWgScan" Tag="&#xE895;" ToolTip="Rechercher les mises à jour (Ctrl+U)" Style="{StaticResource Accent}" Content="Rechercher"/>
+                  <Button x:Name="BtnWgUpdate" Tag="&#xE896;" Style="{StaticResource Danger}" Content="Mettre à jour la sélection (0)"/>
+                  <Button x:Name="BtnWgAll" Tag="&#xE73E;" Content="Tout cocher"/>
+                  <Button x:Name="BtnWgNone" Tag="&#xE739;" Content="Tout décocher"/>
                 </WrapPanel>
                 <TextBlock x:Name="TxtWgMsg" Style="{StaticResource Label}" TextWrapping="Wrap" Margin="0,4,0,8"/>
                 <StackPanel x:Name="WgPanel"/>
@@ -437,11 +496,11 @@
                 <TextBlock Text="Windows Update (Windows, sécurité, pilotes)" Style="{StaticResource H2}"/>
                 <TextBlock Style="{StaticResource Para}" Text="Mêmes mises à jour que dans Paramètres > Windows Update, y compris les pilotes publiés par les fabricants. Les mises à jour « facultatives » ne sont utiles qu'en cas de problème."/>
                 <WrapPanel>
-                  <Button x:Name="BtnWuScan" Style="{StaticResource Accent}" Content="Rechercher"/>
-                  <Button x:Name="BtnWuInstall" Style="{StaticResource Danger}" Content="Installer la sélection (0)"/>
-                  <Button x:Name="BtnWuAll" Content="Cocher les importantes"/>
-                  <Button x:Name="BtnWuNone" Content="Tout décocher"/>
-                  <Button x:Name="BtnWuSettings" Content="Ouvrir Windows Update"/>
+                  <Button x:Name="BtnWuScan" Tag="&#xE895;" ToolTip="Rechercher les mises à jour (Ctrl+U)" Style="{StaticResource Accent}" Content="Rechercher"/>
+                  <Button x:Name="BtnWuInstall" Tag="&#xE896;" Style="{StaticResource Danger}" Content="Installer la sélection (0)"/>
+                  <Button x:Name="BtnWuAll" Tag="&#xE73E;" Content="Cocher les importantes"/>
+                  <Button x:Name="BtnWuNone" Tag="&#xE739;" Content="Tout décocher"/>
+                  <Button x:Name="BtnWuSettings" Tag="&#xE8A7;" Content="Ouvrir Windows Update"/>
                 </WrapPanel>
                 <TextBlock x:Name="TxtWuMsg" Style="{StaticResource Label}" TextWrapping="Wrap" Margin="0,4,0,8"/>
                 <StackPanel x:Name="WuPanel"/>
@@ -451,8 +510,8 @@
               <StackPanel>
                 <TextBlock Text="Applications du Microsoft Store et antivirus" Style="{StaticResource H2}"/>
                 <WrapPanel>
-                  <Button x:Name="BtnStoreUpd" Content="Ouvrir les mises à jour du Microsoft Store"/>
-                  <Button x:Name="BtnDefSig" Content="Mettre à jour les définitions de Microsoft Defender"/>
+                  <Button x:Name="BtnStoreUpd" Tag="&#xE719;" Content="Ouvrir les mises à jour du Microsoft Store"/>
+                  <Button x:Name="BtnDefSig" Tag="&#xEA18;" Content="Mettre à jour les définitions de Microsoft Defender"/>
                 </WrapPanel>
                 <CheckBox x:Name="ChkAutoUpd" Content="Rechercher les mises à jour automatiquement au démarrage (rien n'est installé sans votre accord)" Margin="0,6,0,0"/>
               </StackPanel>
@@ -462,7 +521,7 @@
       </TabItem>
 
       <!-- ===================== TERMINAL CMD ===================== -->
-      <TabItem Header="Terminal">
+      <TabItem Header="Terminal" Tag="&#xE756;" ToolTip="Ctrl+4">
         <Grid Margin="0,0,0,8">
           <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
           <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto">
@@ -474,10 +533,10 @@
                   <TextBlock x:Name="TxtShellP1" Style="{StaticResource Para}" Text="CMD (« Invite de commandes ») est la fenêtre noire de Windows où l'on tape des commandes texte. Elle permet de lancer des outils de Windows qui n'ont pas toujours de bouton dans les Paramètres."/>
                   <TextBlock x:Name="TxtShellP2" Style="{StaticResource Para}" Text="CMD administrateur est la même fenêtre avec les droits administrateur : elle est nécessaire pour les commandes qui vérifient ou modifient Windows (DISM, SFC...). Windows demande alors votre accord. Une commande mal tapée en administrateur peut modifier le système : utilisez de préférence les boutons ci-dessous."/>
                   <WrapPanel Margin="0,4,0,0">
-                    <Button x:Name="BtnCmd" Content="Ouvrir CMD"/>
-                    <Button x:Name="BtnCmdAdmin" Style="{StaticResource Accent}" Content="Ouvrir CMD administrateur"/>
-                    <Button x:Name="BtnPs" Style="{StaticResource Accent}" Content="Ouvrir PowerShell administrateur" Visibility="Collapsed"/>
-                    <Button x:Name="BtnRunDlg" Style="{StaticResource Accent}" Content="Ouvrir la fenêtre Exécuter (Win+R)" Visibility="Collapsed"/>
+                    <Button x:Name="BtnCmd" Tag="&#xE756;" Content="Ouvrir CMD"/>
+                    <Button x:Name="BtnCmdAdmin" Tag="&#xE756;" Style="{StaticResource Accent}" Content="Ouvrir CMD administrateur"/>
+                    <Button x:Name="BtnPs" Tag="&#xE756;" Style="{StaticResource Accent}" Content="Ouvrir PowerShell administrateur" Visibility="Collapsed"/>
+                    <Button x:Name="BtnRunDlg" Tag="&#xE8A7;" Style="{StaticResource Accent}" Content="Ouvrir la fenêtre Exécuter (Win+R)" Visibility="Collapsed"/>
                   </WrapPanel>
                 </StackPanel>
               </Border>
@@ -485,9 +544,9 @@
               <TextBlock x:Name="TxtShellHelp" Style="{StaticResource Label}" Margin="12,0,8,8" TextWrapping="Wrap" Text="« Exécuter » lance la commande ici, en administrateur, et affiche le résultat à droite. « Dans CMD » l'ouvre dans une vraie fenêtre CMD administrateur."/>
               <Border Margin="8,0,8,10" Background="#0A0C10" BorderBrush="#2A3242" BorderThickness="1" CornerRadius="8" Padding="10,2">
                 <DockPanel>
-                  <TextBlock Text="🔍" VerticalAlignment="Center" Foreground="#6B7590" Margin="0,0,8,0"/>
+                  <TextBlock Text="&#xE721;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" VerticalAlignment="Center" Foreground="#6B7590" Margin="2,0,10,0"/>
                   <TextBox x:Name="TxtCmdSearch" Background="Transparent" BorderThickness="0" Foreground="#E6E9EF" CaretBrush="#E6E9EF" FontSize="13" Padding="0,6" VerticalContentAlignment="Center"
-                           ToolTip="Rechercher une commande (nom, description, commande)"/>
+                           ToolTip="Rechercher une commande (nom, description, commande) · Ctrl+F"/>
                 </DockPanel>
               </Border>
               <StackPanel x:Name="CmdPanel" Margin="8,0,8,0"/>
@@ -498,7 +557,7 @@
               <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
               <Border Background="#1B2130" CornerRadius="12,12,0,0" Padding="14,9">
                 <DockPanel>
-                  <Button x:Name="BtnConsoleClear" DockPanel.Dock="Right" Style="{StaticResource Small}" Margin="0" Content="Effacer"/>
+                  <Button x:Name="BtnConsoleClear" Tag="&#xE74D;" DockPanel.Dock="Right" Style="{StaticResource Small}" Margin="0" Content="Effacer"/>
                   <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Ellipse Width="10" Height="10" Fill="#EF4444" Margin="0,0,6,0"/><Ellipse Width="10" Height="10" Fill="#FBBF24" Margin="0,0,6,0"/><Ellipse Width="10" Height="10" Fill="#5BD48A" Margin="0,0,12,0"/>
                     <TextBlock x:Name="TxtConsoleTitle" Text="Administrateur : Invite de commandes" Foreground="#C3CAD6" FontSize="12.5"/>
@@ -516,13 +575,13 @@
       </TabItem>
 
       <!-- ===================== JOURNAL ===================== -->
-      <TabItem Header="Journal">
+      <TabItem Header="Journal" Tag="&#xE81C;" ToolTip="Ctrl+5">
         <Grid>
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
           <WrapPanel Margin="8,8,8,0">
-            <Button x:Name="BtnReport" Style="{StaticResource Accent}" Content="Créer un rapport (page web)"/>
-            <Button x:Name="BtnOpenData" Content="Ouvrir le dossier des journaux"/>
-            <Button x:Name="BtnCbs" Content="Ouvrir le journal de réparation Windows (CBS)"/>
+            <Button x:Name="BtnReport" Tag="&#xE8A5;" ToolTip="Créer un rapport (Ctrl+E)" Style="{StaticResource Accent}" Content="Créer un rapport (page web)"/>
+            <Button x:Name="BtnOpenData" Tag="&#xE838;" Content="Ouvrir le dossier des journaux"/>
+            <Button x:Name="BtnCbs" Tag="&#xE8A5;" Content="Ouvrir le journal de réparation Windows (CBS)"/>
           </WrapPanel>
           <TextBox x:Name="TxtLog" Grid.Row="1" Margin="8" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
                    Background="#0A0C10" Foreground="#8FA0B8" BorderBrush="#242B39" FontFamily="Consolas" FontSize="11.5" Padding="8"/>
@@ -530,7 +589,7 @@
       </TabItem>
 
       <!-- ===================== À PROPOS ===================== -->
-      <TabItem Header="À propos">
+      <TabItem Header="À propos" Tag="&#xE946;" ToolTip="Ctrl+6 · F1">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
           <StackPanel>
             <Border Style="{StaticResource Card}">
@@ -556,6 +615,12 @@
                 <TextBlock Style="{StaticResource Para}" Text="- Aucun pilote, BIOS ou firmware modifié directement : les pilotes viennent uniquement de Windows Update."/>
                 <TextBlock Style="{StaticResource Para}" Text="- Aucun contournement d'activation ou de licence. Aucune donnée personnelle envoyée sur Internet, aucune publicité, aucun compte."/>
                 <TextBlock Style="{StaticResource Para}" Text="Seules connexions : le test Internet officiel de Microsoft (msftconnecttest.com), Windows Update, winget et Microsoft Defender."/>
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Text="Raccourcis clavier" Style="{StaticResource H2}"/>
+                <StackPanel x:Name="KeysPanel"/>
               </StackPanel>
             </Border>
             <Border Style="{StaticResource Card}">
@@ -586,7 +651,7 @@
         <Grid>
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
           <DockPanel Margin="22,18,18,8">
-            <Button x:Name="BtnLookClose" DockPanel.Dock="Right" Style="{StaticResource Small}" Margin="0" Content="✕" ToolTip="Fermer"/>
+            <Button x:Name="BtnLookClose" DockPanel.Dock="Right" Style="{StaticResource Small}" Margin="0" Content="✕" ToolTip="Fermer (Échap)"/>
             <StackPanel>
               <TextBlock Text="Apparence" FontSize="20" FontWeight="Bold"/>
               <TextBlock Text="Couleurs, transparence, barres et courbes" Style="{StaticResource Label}"/>
@@ -599,8 +664,8 @@
             <StackPanel>
               <TextBlock x:Name="TxtLookNote" Style="{StaticResource Label}" TextWrapping="Wrap" Margin="0,0,0,10"/>
               <WrapPanel>
-                <Button x:Name="BtnLookApply" Style="{StaticResource Accent}" Content="Appliquer les couleurs"/>
-                <Button x:Name="BtnLookReset" Content="Par défaut"/>
+                <Button x:Name="BtnLookApply" Tag="&#xE73E;" Style="{StaticResource Accent}" Content="Appliquer les couleurs"/>
+                <Button x:Name="BtnLookReset" Tag="&#xE72C;" Content="Par défaut"/>
               </WrapPanel>
             </StackPanel>
           </Border>

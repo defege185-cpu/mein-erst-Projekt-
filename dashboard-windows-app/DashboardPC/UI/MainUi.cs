@@ -68,6 +68,12 @@ internal sealed class OpQueue
     }
 }
 
+/// <summary>Icônes des boutons (police Segoe Fluent Icons de Windows 11, ou Segoe MDL2 Assets sous Windows 10).</summary>
+public static class Ic
+{
+    public const string Download = "\uE896", Folder = "\uE838", Open = "\uE8A7", Refresh = "\uE72C", Play = "\uE768", Shell = "\uE756", Copy = "\uE8C8";
+}
+
 public sealed class MainUi
 {
     private readonly Window W;
@@ -146,6 +152,11 @@ public sealed class MainUi
             };
             var c = code;
             b.MouseLeftButtonUp += (_, _) => SwitchLanguage(c);
+            if (!on)
+            {
+                b.MouseEnter += (_, _) => { b.Background = Br("#252C3B"); b.BorderBrush = Br("#566078"); };
+                b.MouseLeave += (_, _) => { b.Background = Br("#1B2130"); b.BorderBrush = Br("#2A3242"); };
+            }
             host.Children.Add(b);
         }
     }
@@ -321,12 +332,12 @@ public sealed class MainUi
         p.Children.Add(Choices(new[] { (false, L.T("Sans points"), (string?)null), (true, L.T("Points sur la courbe"), null) }, _pending.CurvePoints, v => { _pending.CurvePoints = v; ApplyLiveLook(); }));
 
         Section(p, L.T("Températures du processeur et de la mémoire"), L.T("Windows ne les fournit pas. Installez et lancez LibreHardwareMonitor (gratuit, open source, en administrateur) : le Dashboard affiche alors automatiquement les températures du processeur, de la mémoire, de la carte graphique, du disque et de la carte mère."));
-        var lhmBtn = new Button { Content = L.T("Télécharger LibreHardwareMonitor"), Style = (Style)W.FindResource("Small"), HorizontalAlignment = HorizontalAlignment.Left, Margin = Th(0, 0, 0, 12) };
+        var lhmBtn = new Button { Content = L.T("Télécharger LibreHardwareMonitor"), Tag = Ic.Download, Style = (Style)W.FindResource("Small"), HorizontalAlignment = HorizontalAlignment.Left, Margin = Th(0, 0, 0, 12) };
         lhmBtn.Click += (_, _) => Proc.Open("https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/latest");
         p.Children.Add(lhmBtn);
 
         Section(p, L.T("Logos des marques"), L.T("Les marques sont affichées en badges de couleur. Pour voir un vrai logo, déposez une image au nom de la marque (par exemple intel.png, nvidia.png, rog.png, samsung.png, kingston-fury.png) dans le dossier des logos, puis redémarrez l'application."));
-        var openLogos = new Button { Content = L.T("Ouvrir le dossier des logos"), Style = (Style)W.FindResource("Small"), HorizontalAlignment = HorizontalAlignment.Left, Margin = Th(0, 0, 0, 12) };
+        var openLogos = new Button { Content = L.T("Ouvrir le dossier des logos"), Tag = Ic.Folder, Style = (Style)W.FindResource("Small"), HorizontalAlignment = HorizontalAlignment.Left, Margin = Th(0, 0, 0, 12) };
         openLogos.Click += (_, _) => { try { Directory.CreateDirectory(LogoDir); } catch { } Proc.Open(LogoDir); };
         p.Children.Add(openLogos);
 
@@ -545,7 +556,7 @@ public sealed class MainUi
                     }
                     else
                     {
-                        var b = new Button { Content = f.Title, Style = (Style)W.FindResource("Small") };
+                        var b = new Button { Content = f.Title, Tag = Ic.Open, Style = (Style)W.FindResource("Small") };
                         var id = fid;
                         b.Click += (_, _) => UiFix(id);
                         fx.Children.Add(b);
@@ -1128,7 +1139,7 @@ public sealed class MainUi
             c.Children.Add(Text(title, "#E6E9EF", 14.5, true, Th(0, 0, 0, 6)));
             int i = 1;
             foreach (var st in steps) c.Children.Add(Text($"{i++}. {st}", "#AEB6C6", 12.5, false, Th(0, 2, 0, 2)));
-            var b = new Button { Content = button, Style = (Style)W.FindResource("Accent"), HorizontalAlignment = HorizontalAlignment.Left, Margin = Th(0, 10, 0, 0) };
+            var b = new Button { Content = button, Tag = Ic.Download, Style = (Style)W.FindResource("Accent"), HorizontalAlignment = HorizontalAlignment.Left, Margin = Th(0, 10, 0, 0) };
             b.Click += (_, _) => Proc.Open(url);
             c.Children.Add(b);
             card.Child = c;
@@ -1286,7 +1297,7 @@ public sealed class MainUi
         };
         var root = new StackPanel { Margin = Th(20, 16, 20, 20) };
         var head = new DockPanel { Margin = Th(0, 0, 0, 10) };
-        var refresh = new Button { Content = L.T("Actualiser"), Style = (Style)W.FindResource("Small") };
+        var refresh = new Button { Content = L.T("Actualiser"), Tag = Ic.Refresh, Style = (Style)W.FindResource("Small") };
         DockPanel.SetDock(refresh, Dock.Right); head.Children.Add(refresh);
         head.Children.Add(Text(title, "#E6E9EF", 20, true));
         root.Children.Add(head);
@@ -1458,23 +1469,23 @@ public sealed class MainUi
         sp.Children.Add(Text(c.What, "#AEB6C6", 12.5));
         if (c.Warning != null) sp.Children.Add(Text("⚠ " + c.Warning, "#FBBF24", 12, false, Th(0, 4, 0, 0)));
         var btns = new WrapPanel { Margin = Th(0, 6, 0, 0) };
-        var run = new Button { Content = c.Gui ? L.T("Ouvrir") : L.T("Exécuter"), Style = (Style)W.FindResource("Small"), Background = Br("#2F6FED") };
+        var run = new Button { Content = c.Gui ? L.T("Ouvrir") : L.T("Exécuter"), Tag = c.Gui ? Ic.Open : Ic.Play, Style = (Style)W.FindResource("Small"), Background = Br("#2F6FED") };
         run.Click += (_, _) => _ = RunCommand(c);
         btns.Children.Add(run);
         if (c.Shell == "ps")
         {
-            var inPs = new Button { Content = L.T("Dans PowerShell"), Style = (Style)W.FindResource("Small"), ToolTip = L.T("Ouvrir une fenêtre PowerShell administrateur qui lance cette commande") };
+            var inPs = new Button { Content = L.T("Dans PowerShell"), Tag = Ic.Shell, Style = (Style)W.FindResource("Small"), ToolTip = L.T("Ouvrir une fenêtre PowerShell administrateur qui lance cette commande") };
             inPs.Click += (_, _) => { try { Commands.OpenPowerShell(c.Cmd); AppLog.Write("PowerShell : " + c.Cmd); } catch (Exception ex) { Info(ex.Message, MessageBoxImage.Warning); } };
             btns.Children.Add(inPs);
         }
         else if (!c.Gui)
         {
             var full = System.IO.Path.GetFileNameWithoutExtension(c.Exe) + (c.Args != "" ? " " + c.Args : "");
-            var inCmd = new Button { Content = L.T("Dans CMD"), Style = (Style)W.FindResource("Small"), ToolTip = L.T("Ouvrir une fenêtre CMD administrateur qui lance cette commande") };
+            var inCmd = new Button { Content = L.T("Dans CMD"), Tag = Ic.Shell, Style = (Style)W.FindResource("Small"), ToolTip = L.T("Ouvrir une fenêtre CMD administrateur qui lance cette commande") };
             inCmd.Click += (_, _) => { try { Commands.OpenCmdAdmin(full); AppLog.Write("CMD : " + full); } catch (Exception ex) { Info(ex.Message, MessageBoxImage.Warning); } };
             btns.Children.Add(inCmd);
         }
-        var copy = new Button { Content = L.T("Copier"), Style = (Style)W.FindResource("Small"), ToolTip = L.T("Copier la commande dans le presse-papiers") };
+        var copy = new Button { Content = L.T("Copier"), Tag = Ic.Copy, Style = (Style)W.FindResource("Small"), ToolTip = L.T("Copier la commande dans le presse-papiers") };
         copy.Click += (_, _) => { try { Clipboard.SetText(c.Cmd); } catch { } };
         btns.Children.Add(copy);
         sp.Children.Add(btns);
@@ -1554,6 +1565,75 @@ public sealed class MainUi
         Proc.Open(f);
     }
 
+    // ------------------------------------------------------------------ raccourcis clavier
+    private static readonly (string Keys, string What)[] Shortcuts =
+    [
+        ("F5", "Lancer l'analyse de Windows"),
+        ("Ctrl+1 … Ctrl+6", "Aller à un onglet (Tableau de bord … À propos)"),
+        ("Ctrl+Tab", "Onglet suivant"),
+        ("Ctrl+U", "Rechercher les mises à jour"),
+        ("Ctrl+F", "Rechercher une commande dans le Terminal"),
+        ("Ctrl+E", "Créer un rapport (page web)"),
+        ("Ctrl+,", "Ouvrir le panneau Apparence"),
+        ("Échap", "Fermer le panneau Apparence"),
+        ("F1", "Aide : À propos et raccourcis"),
+    ];
+
+    private void WireKeys()
+    {
+        var tabs = C<TabControl>("Tabs");
+        var layer = C<Grid>("LookLayer");
+        void Press(string name) { var b = C<Button>(name); if (b.IsEnabled) b.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, b)); }
+        W.PreviewKeyDown += (_, e) =>
+        {
+            if (C<Grid>("Overlay").Visibility == Visibility.Visible) return;          // une réparation est en cours
+            var mods = System.Windows.Input.Keyboard.Modifiers;
+            var key = e.Key == System.Windows.Input.Key.System ? e.SystemKey : e.Key;
+            bool ctrl = mods == System.Windows.Input.ModifierKeys.Control;
+            bool handled = true;
+            if (key == System.Windows.Input.Key.Escape && layer.Visibility == Visibility.Visible) layer.Visibility = Visibility.Collapsed;
+            else if (mods == 0 && key == System.Windows.Input.Key.F5) Press("BtnDashScan");
+            else if (mods == 0 && key == System.Windows.Input.Key.F1) tabs.SelectedIndex = tabs.Items.Count - 1;
+            else if (ctrl && key >= System.Windows.Input.Key.D1 && key <= System.Windows.Input.Key.D6) tabs.SelectedIndex = Math.Min(tabs.Items.Count - 1, key - System.Windows.Input.Key.D1);
+            else if (ctrl && key >= System.Windows.Input.Key.NumPad1 && key <= System.Windows.Input.Key.NumPad6) tabs.SelectedIndex = Math.Min(tabs.Items.Count - 1, key - System.Windows.Input.Key.NumPad1);
+            else if (ctrl && key == System.Windows.Input.Key.U) { tabs.SelectedIndex = 2; StartUpdateScans(); }
+            else if (ctrl && key == System.Windows.Input.Key.E) Press("BtnReport");
+            else if (ctrl && key == System.Windows.Input.Key.OemComma) Press("BtnLook");
+            else if (ctrl && key == System.Windows.Input.Key.F)
+            {
+                tabs.SelectedIndex = 3;
+                W.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => { var t = C<TextBox>("TxtCmdSearch"); t.Focus(); t.SelectAll(); });
+            }
+            else handled = false;
+            if (handled) e.Handled = true;
+        };
+
+        var panel = C<StackPanel>("KeysPanel");
+        foreach (var (keys, what) in Shortcuts)
+        {
+            var row = new DockPanel { Margin = Th(0, 3, 0, 3) };
+            var keyRow = new StackPanel { Orientation = Orientation.Horizontal, Width = 190 };
+            foreach (var k in keys.Split(' '))
+            {
+                if (k is "…") { keyRow.Children.Add(new TextBlock { Text = "…", Foreground = Br("#97A1B3"), Margin = Th(2, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center }); continue; }
+                foreach (var (part, i) in k.Split('+').Select((x, i) => (x, i)))
+                {
+                    if (i > 0) keyRow.Children.Add(new TextBlock { Text = "+", Foreground = Br("#6B7590"), Margin = Th(3, 0, 3, 0), VerticalAlignment = VerticalAlignment.Center });
+                    keyRow.Children.Add(new Border
+                    {
+                        Background = Br("#1F2633"), BorderBrush = Br("#3A4356"), BorderThickness = new Thickness(1, 1, 1, 2.5), CornerRadius = new CornerRadius(6),
+                        Padding = Th(8, 2, 8, 2), MinWidth = 26,
+                        Child = new TextBlock { Text = L.T(part), FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = 12, Foreground = Br("#E6E9EF"), HorizontalAlignment = HorizontalAlignment.Center },
+                    });
+                }
+            }
+            DockPanel.SetDock(keyRow, Dock.Left);
+            row.Children.Add(keyRow);
+            row.Children.Add(new TextBlock { Text = L.T(what), Foreground = Br("#C3CAD6"), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap });
+            panel.Children.Add(row);
+        }
+    }
+
     // ------------------------------------------------------------------ câblage
     private void Wire()
     {
@@ -1593,6 +1673,7 @@ public sealed class MainUi
 
         C<Button>("BtnReport").Click += (_, _) => { try { ExportReport(); } catch (Exception ex) { Info(L.T("Rapport impossible : ") + ex.Message, MessageBoxImage.Warning); } };
         C<Button>("BtnOpenData").Click += (_, _) => Proc.Open(AppLog.DataPath);
+        WireKeys();
         C<Button>("BtnCbs").Click += (_, _) => Proc.Open(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), @"Logs\CBS\CBS.log"));
 
         var opTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
