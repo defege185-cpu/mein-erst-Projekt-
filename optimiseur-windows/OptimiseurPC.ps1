@@ -1019,7 +1019,6 @@ $XamlText = @'
         <Setter.Value>
           <ControlTemplate TargetType="Button">
             <Grid x:Name="root" RenderTransformOrigin="0.5,0.5">
-              <Grid.RenderTransform><ScaleTransform x:Name="sc" ScaleX="1" ScaleY="1"/></Grid.RenderTransform>
               <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="10"/>
               <Border x:Name="hl" CornerRadius="10" Background="#1AFFFFFF" Opacity="0"/>
               <Border x:Name="ring" CornerRadius="10" BorderBrush="#5B8CFF" BorderThickness="1" Opacity="0"/>
@@ -1036,8 +1035,9 @@ $XamlText = @'
                 <Setter TargetName="ring" Property="Opacity" Value="1"/>
               </Trigger>
               <Trigger Property="IsPressed" Value="True">
-                <Setter TargetName="sc" Property="ScaleX" Value="0.97"/>
-                <Setter TargetName="sc" Property="ScaleY" Value="0.97"/>
+                <Setter TargetName="root" Property="RenderTransform">
+                  <Setter.Value><ScaleTransform ScaleX="0.97" ScaleY="0.97"/></Setter.Value>
+                </Setter>
                 <Setter TargetName="hl" Property="Background" Value="#0D000000"/>
               </Trigger>
               <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="ring" Property="Opacity" Value="1"/></Trigger>
